@@ -261,29 +261,6 @@ and SuperPoint pipeline.}
 \label{fig:meth-superpoint}
 \end{figure}
 
-\begin{algorithm}[t]
-\caption{Stage 2 ISP Parameter Optimization for SuperPoint}
-\label{alg:meth-superpoint}
-\begin{algorithmic}[1]
-\STATE \textbf{Input:} Frozen proxy \(\hat{F}_{\theta}\), frozen SuperPoint model, RAW image set \(\mathcal{I}\), initial parameters \(\tilde{\phi}_{\mathrm{init}}\), accumulation interval \(K\)
-\STATE \(\tilde{\phi}_{\mathrm{opt}} \leftarrow \tilde{\phi}_{\mathrm{init}}\); \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
-\FOR{\(i=1,2,\ldots\)}
-    \STATE Sample and crop RAW image \(I_i\in\mathcal{I}\)
-    \STATE Process \(I_i\) with \(\hat{F}_{\theta}(\cdot,\tilde{\phi}_{\mathrm{init}})\) without gradients; downsample and convert to grayscale
-    \STATE Generate fixed pseudo-ground-truth keypoints \(Y_i\) using Homographic Adaptation
-    \STATE Sample homography \(\mathcal{H}_i\); warp \(Y_i\) to obtain \(Y'_i\) and the correspondence map \(S_i\)
-    \STATE Process \(I_i\) with \(\hat{F}_{\theta}(\cdot,\tilde{\phi}_{\mathrm{opt}})\); downsample, convert to grayscale, and apply \(\mathcal{H}_i\) to form the image pair
-    \STATE Run SuperPoint on the image pair and compute \(\mathcal{L}_{\mathrm{sp}}\) using \(Y_i,Y'_i,S_i\)
-    \STATE \(\mathcal{L}_{\mathrm{accum}}\leftarrow\mathcal{L}_{\mathrm{accum}}+\mathcal{L}_{\mathrm{sp}}\)
-    \IF{\(i\bmod K=0\)}
-        \STATE Backpropagate \(\mathcal{L}_{\mathrm{accum}}\) with respect to \(\tilde{\phi}_{\mathrm{opt}}\)
-        \STATE Update \(\tilde{\phi}_{\mathrm{opt}}\) using SGD; reset \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
-    \ENDIF
-\ENDFOR
-\STATE Decode \(\tilde{\phi}_{\mathrm{opt}}\) and transfer the parameters to the target ISP
-\end{algorithmic}
-\end{algorithm}
-
 \section{Proxy Optimization for DGC-Net}
 \label{subsec:meth-dgcnet}
 
@@ -359,24 +336,51 @@ and DGC-Net pipeline.}
 \label{fig:meth-dgcnet}
 \end{figure}
 
-\begin{algorithm}[t]
-\caption{Stage 2 ISP Parameter Optimization for DGC-Net}
-\label{alg:meth-dgcnet}
+\begin{algorithm}[H]
+\small
+\setstretch{1}
+\caption{Stage 2 ISP Parameter Optimization for SuperPoint}
+\label{alg:meth-superpoint}
 \begin{algorithmic}[1]
-\STATE \textbf{Input:} Frozen proxy \(\hat{F}_{\theta}\), frozen DGC-Net model, RAW image set \(\mathcal{I}\), initial parameters \(\tilde{\phi}_{\mathrm{init}}\), accumulation interval \(K\)
+\STATE \textbf{Input:} Frozen proxy \(\hat{F}_{\theta}\), SuperPoint, RAW set \(\mathcal{I}\), initial \(\tilde{\phi}_{\mathrm{init}}\), accumulation \(K\)
 \STATE \(\tilde{\phi}_{\mathrm{opt}}\leftarrow\tilde{\phi}_{\mathrm{init}}\); \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
 \FOR{\(i=1,2,\ldots\)}
     \STATE Sample and crop RAW image \(I_i\in\mathcal{I}\)
-    \STATE Process \(I_i\) with \(\hat{F}_{\theta}(\cdot,\tilde{\phi}_{\mathrm{opt}})\) and resize to the DGC-Net input resolution
-    \STATE Sample homography \(\mathcal{H}_i\) and warp the processed image to form an image pair
-    \STATE Generate ground-truth maps \(\omega_{\mathrm{gt}}^{(l)}\) and masks \(M_{\mathrm{gt}}^{(l)}\) for each pyramid level
-    \STATE Run DGC-Net on the image pair and compute \(\mathcal{L}_{\mathrm{dgc}}\)
-    \STATE \(\mathcal{L}_{\mathrm{accum}}\leftarrow\mathcal{L}_{\mathrm{accum}}+\mathcal{L}_{\mathrm{dgc}}\)
+    \STATE Run the frozen proxy with \(\tilde{\phi}_{\mathrm{init}}\) without gradients; downsample and convert to grayscale
+    \STATE Generate fixed keypoint labels \(Y_i\) using Homographic Adaptation
+    \STATE Sample homography \(\mathcal{H}_i\); warp labels to form \(Y'_i\) and correspondence map \(S_i\)
+    \STATE Run the proxy with \(\tilde{\phi}_{\mathrm{opt}}\); downsample, convert to grayscale, and warp to form the image pair
+    \STATE Run SuperPoint and compute \(\mathcal{L}_{\mathrm{sp}}\) using \(Y_i,Y'_i,S_i\)
+    \STATE \(\mathcal{L}_{\mathrm{accum}}\leftarrow\mathcal{L}_{\mathrm{accum}}+\mathcal{L}_{\mathrm{sp}}\)
     \IF{\(i\bmod K=0\)}
-        \STATE Backpropagate \(\mathcal{L}_{\mathrm{accum}}\) with respect to \(\tilde{\phi}_{\mathrm{opt}}\)
-        \STATE Update \(\tilde{\phi}_{\mathrm{opt}}\) using SGD; reset \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
+        \STATE Backpropagate \(\mathcal{L}_{\mathrm{accum}}\) to \(\tilde{\phi}_{\mathrm{opt}}\)
+        \STATE Update \(\tilde{\phi}_{\mathrm{opt}}\) with SGD; reset \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
     \ENDIF
 \ENDFOR
-\STATE Decode \(\tilde{\phi}_{\mathrm{opt}}\) and transfer the parameters to the target ISP
+\STATE Decode \(\tilde{\phi}_{\mathrm{opt}}\) and transfer it to the target ISP
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\small
+\setstretch{1}
+\caption{Stage 2 ISP Parameter Optimization for DGC-Net}
+\label{alg:meth-dgcnet}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Frozen proxy \(\hat{F}_{\theta}\), DGC-Net, RAW set \(\mathcal{I}\), initial \(\tilde{\phi}_{\mathrm{init}}\), accumulation \(K\)
+\STATE \(\tilde{\phi}_{\mathrm{opt}}\leftarrow\tilde{\phi}_{\mathrm{init}}\); \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
+\FOR{\(i=1,2,\ldots\)}
+    \STATE Sample and crop RAW image \(I_i\in\mathcal{I}\)
+    \STATE Run the frozen proxy with \(\tilde{\phi}_{\mathrm{opt}}\) and resize to the DGC-Net input resolution
+    \STATE Sample homography \(\mathcal{H}_i\) and warp the image to form a pair
+    \STATE Generate ground-truth maps \(\omega_{\mathrm{gt}}^{(l)}\) and masks \(M_{\mathrm{gt}}^{(l)}\) for each pyramid level
+    \STATE Run DGC-Net and compute \(\mathcal{L}_{\mathrm{dgc}}\)
+    \STATE \(\mathcal{L}_{\mathrm{accum}}\leftarrow\mathcal{L}_{\mathrm{accum}}+\mathcal{L}_{\mathrm{dgc}}\)
+    \IF{\(i\bmod K=0\)}
+        \STATE Backpropagate \(\mathcal{L}_{\mathrm{accum}}\) to \(\tilde{\phi}_{\mathrm{opt}}\)
+        \STATE Update \(\tilde{\phi}_{\mathrm{opt}}\) with SGD; reset \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
+    \ENDIF
+\ENDFOR
+\STATE Decode \(\tilde{\phi}_{\mathrm{opt}}\) and transfer it to the target ISP
 \end{algorithmic}
 \end{algorithm}

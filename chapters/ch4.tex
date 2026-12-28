@@ -33,7 +33,7 @@ resolution of $4000 \times 3000$ pixels and followed a GRBG Bayer pattern.
 Camera calibration followed the standard pinhole camera model implementation in
 OpenCV. A $6 \times 8$ checkerboard displayed on an LED screen was captured from
 multiple viewpoints, resulting in 51 calibration images. The termination criteria
-\texttt{(cv.TERM\_CRITERIA\_EPS + cv.TERM\_CRITERIA\_MAX\_ITER, 30, 0.001)}
+\texttt{\small (cv.TERM\_CRITERIA\_EPS + cv.TERM\_CRITERIA\_MAX\_ITER, 30, 0.001)}
 were used for corner refinement and optimization. The final reprojection error was
 0.16322 pixels. Example checkerboard captures are shown in Fig.~\ref{fig:checkerboards}.
 
@@ -135,7 +135,7 @@ operating directly on RAW images.
 
 Additional evaluation dataset statistics are provided in Appendix Section~\ref{ss:eval-dataset-statistics}.
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption[Training and evaluation dataset sizes]{Dataset statistics for training and evaluation.}
 \label{tab:dataset_stats}
@@ -157,15 +157,10 @@ Evaluation (HPatches-like) & Low-light & 27 sequences $\times$ 6 images \\
 \subsection{Evaluation Data Annotation}
 \label{subsec:eval-data-annotation}
 
-Following the HPatches coarse-to-fine procedure, this thesis annotated each
-sequence's five reference-to-target pairs (H1-2--H1-6). Each pair was
-undistorted in OpenCV using the calibrated camera intrinsics. For coarse
-annotation, corresponding keypoints were manually selected to estimate a
-homography that approximately aligns the reference and target images. SIFT
-features were then detected and matched using OpenCV's FLANN-based matcher
-on the coarsely aligned pair. The fine homography was composed with the
-coarse estimate to obtain the ground-truth homography, as illustrated in
-Fig.~\ref{fig:eval-annotation}.
+Each sequence's five reference-to-target pairs (H1-2--H1-6) were
+undistorted in OpenCV. Manual keypoints gave a coarse homography;
+SIFT/FLANN matches on aligned pairs gave a fine homography. Composing
+both produced ground truth (Fig.~\ref{fig:eval-annotation}).
 
 \begin{figure}[p]
     \centering

@@ -208,29 +208,21 @@ illustrated in Fig.~\ref{fig:superpoint-architecture}.
 \label{fig:superpoint-architecture}
 \end{figure}
 
-Detector-free methods instead estimate correspondences over dense
-image features. The Dense Geometric Correspondence Network (DGC-Net)
-\citep{melekhov2019dgcnet} predicts dense geometric correspondences
-through a multi-scale architecture and flow prediction, without
-requiring explicit keypoint selection. It therefore represents a
-dense-matching pipeline complementary to SuperPoint. Both sparse and
-dense correspondence methods are commonly evaluated on HPatches and
-address matching under viewpoint and illumination changes.
-The multi-scale correspondence architecture is shown in
-Fig.~\ref{fig:dgcnet-architecture}.
+DGC-Net \citep{melekhov2019dgcnet} predicts dense correspondences and
+flow at multiple scales without explicit keypoint selection,
+complementing SuperPoint's sparse features. Both methods are evaluated
+on HPatches under viewpoint and illumination changes. The architecture
+is shown in Fig.~\ref{fig:dgcnet-architecture}.
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{Melekhov_DGC-Net.png}
-\caption[DGC-Net architecture]{DGC-Net multi-scale architecture for dense correspondence and matchability prediction. Source: \citep{melekhov2019dgcnet}.}
+\caption[DGC-Net architecture]{DGC-Net's multi-scale architecture for dense correspondence and matchability. Source: \citep{melekhov2019dgcnet}.}
 \label{fig:dgcnet-architecture}
 \end{figure}
 
-Despite the relevance of local correspondence to geometric vision,
-automatic ISP optimization has mainly been evaluated on higher-level
-tasks such as object detection and segmentation. This thesis extends
-task-driven proxy-based ISP optimization to both sparse and dense
-local feature pipelines, using SuperPoint and DGC-Net on a custom
-HPatches-like RAW dataset. It also examines challenges specific to
-self-supervised feature pipelines, including the effect of dynamically
-generated pseudo-ground truth on SuperPoint optimization.
+Although local correspondence is important for geometric vision, ISP
+optimization has focused mainly on detection and segmentation. This
+thesis extends proxy-based optimization to SuperPoint and DGC-Net on a
+custom HPatches-like RAW dataset, including the effect of dynamically
+generated pseudo-ground truth on SuperPoint.
