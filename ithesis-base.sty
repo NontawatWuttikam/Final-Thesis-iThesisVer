@@ -1,0 +1,113 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ithesis-base}[2026/08/13 v1.0 iThesis Thai/EN document base]
+
+\RequirePackage{iftex}
+\RequireXeTeX
+\RequirePackage{ithesis-fonts}
+\RequirePackage{etoolbox}
+
+\newif\ifithesis@en \ithesis@enfalse  %
+\def\ithesis@en@str{en}
+\newcommand{\ithesislocale}[1]{%
+  \edef\ithesis@tmp{#1}%
+  \ifx\ithesis@tmp\ithesis@en@str \ithesis@entrue \else \ithesis@enfalse \fi}
+
+\XeTeXlinebreaklocale "th"
+\XeTeXlinebreakskip = 0pt plus 0.8pt minus 0.2pt
+\XeTeXlinebreakpenalty = 0
+
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=9999
+\emergencystretch=3em
+
+\RequirePackage{expl3}
+\ExplSyntaxOn
+\NewDocumentCommand{\thainumber}{m}
+ {
+  \tl_set:Nn \l_tmpa_tl {#1}
+  \tl_replace_all:Nnn \l_tmpa_tl {0} {๐}
+  \tl_replace_all:Nnn \l_tmpa_tl {1} {๑}
+  \tl_replace_all:Nnn \l_tmpa_tl {2} {๒}
+  \tl_replace_all:Nnn \l_tmpa_tl {3} {๓}
+  \tl_replace_all:Nnn \l_tmpa_tl {4} {๔}
+  \tl_replace_all:Nnn \l_tmpa_tl {5} {๕}
+  \tl_replace_all:Nnn \l_tmpa_tl {6} {๖}
+  \tl_replace_all:Nnn \l_tmpa_tl {7} {๗}
+  \tl_replace_all:Nnn \l_tmpa_tl {8} {๘}
+  \tl_replace_all:Nnn \l_tmpa_tl {9} {๙}
+  \tl_use:N \l_tmpa_tl
+ }
+\ExplSyntaxOff
+
+\newcommand*{\thaialph}[1]{\expandafter\@thaialph\csname c@#1\endcsname}
+\newcommand*{\@thaialph}[1]{%
+  \ifcase#1\or ก\or ข\or ค\or ง\or จ\or ฉ\or ช\or ซ\or ฌ\or ญ\or ฎ\or ฏ\or
+    ฐ\or ฑ\or ฒ\or ณ\or ด\or ต\or ถ\or ท\or ธ\or น\or บ\or ป\or ผ\or ฝ\or
+    พ\or ฟ\or ภ\or ม\or ย\or ร\or ล\or ว\or ศ\or ษ\or ส\or ห\or ฬ\or อ\or ฮ%
+  \else\@ctrerr\fi}
+
+\RequirePackage{graphicx}
+\RequirePackage{array}
+\RequirePackage{longtable}
+\RequirePackage{multirow}
+\RequirePackage{booktabs}
+\RequirePackage{tabularx}
+\RequirePackage{setspace}
+\RequirePackage{fancyhdr}
+\RequirePackage{xcolor}
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{anyfontsize}
+\setlength{\headheight}{18pt}
+\setlength{\headsep}{14pt}
+
+\newcommand{\itdeflabel}[3]{%
+  \expandafter\def\csname ithesis@lbl@th@#1\endcsname{#2}%
+  \expandafter\def\csname ithesis@lbl@en@#1\endcsname{#3}}
+\newcommand{\itlabel}[1]{%
+  \csname ithesis@lbl@\ifithesis@en en\else th\fi @#1\endcsname}
+\newcommand{\itlabelin}[2]{\csname ithesis@lbl@#1@#2\endcsname}
+
+\itdeflabel{abstract}{บทคัดย่อ}{Abstract}
+\itdeflabel{acknowledge}{กิตติกรรมประกาศ}{Acknowledgements}
+\itdeflabel{contents}{สารบัญ}{Contents}
+\itdeflabel{listoffig}{สารบัญภาพ}{List of Figures}
+\itdeflabel{listoftab}{สารบัญตาราง}{List of Tables}
+\itdeflabel{listofabbr}{คำอธิบายสัญลักษณ์และคำย่อ}{List of Abbreviations}
+\itdeflabel{chapter}{บทที่}{Chapter}
+\itdeflabel{references}{เอกสารอ้างอิง}{References}
+\itdeflabel{appendix}{ภาคผนวก}{Appendix}
+\itdeflabel{biography}{ประวัติผู้เขียน}{Biography}
+\itdeflabel{advisor}{อาจารย์ที่ปรึกษาหลัก}{Advisor}
+\itdeflabel{coadvisor}{อาจารย์ที่ปรึกษาร่วม}{Co-advisor}
+\itdeflabel{degree}{ปริญญา}{Degree}
+\itdeflabel{major}{สาขาวิชา}{Field of Study}
+\itdeflabel{faculty}{คณะ}{Faculty}
+\itdeflabel{university}{มหาวิทยาลัย}{University}
+\itdeflabel{academicyear}{ปีการศึกษา}{Academic Year}
+\itdeflabel{keywords}{คำสำคัญ}{Keywords}
+\itdeflabel{author}{ผู้เขียน}{Author}
+\itdeflabel{bmcover}{ปก}{Cover}
+\itdeflabel{bmapproval}{หน้าอนุมัติ}{Approval Page}
+\itdeflabel{table}{ตารางที่}{Table}
+\itdeflabel{figure}{ภาพที่}{Figure}
+\itdeflabel{page}{หน้า}{Page}
+\itdeflabel{approvaltitle}{หน้าอนุมัติ}{Approval Page}
+\itdeflabel{committeechair}{ประธานกรรมการ}{Chairman}
+\itdeflabel{committee}{กรรมการ}{Committee Member}
+\itdeflabel{deantext}{คณบดี}{Dean}
+\itdeflabel{copyright}{ลิขสิทธิ์ของ}{Copyright of}
+\itdeflabel{submittext}%
+  {วิทยานิพนธ์นี้เป็นส่วนหนึ่งของการศึกษาตามหลักสูตรปริญญา}%
+  {A Thesis Submitted in Partial Fulfillment of the Requirements for the Degree of}
+
+\newcommand{\itemblem}[2][2.8cm]{%
+  \begin{center}\includegraphics[height=#1]{#2}\end{center}\vspace{0.3em}}
+\newcommand{\itemblemplaceholder}[1][2.4cm]{%
+  \begin{center}
+    \fbox{\parbox[c][#1][c]{3.0cm}{\centering
+      \ifithesis@en Emblem\else ตราสัญลักษณ์\\สถาบัน\fi}}%
+  \end{center}\vspace{0.3em}}
+
+\endinput

@@ -1,0 +1,858 @@
+\chapter{Experiments}
+\label{ch:experiments}
+
+\section{Target ISP and Camera}
+\label{subsection:targetISPandCamera}
+
+This thesis used Fast-OpenISP~\cite{noauthor_qiujueqinfast-openisp_nodate} as the
+target ISP to be approximated by the proxy network. Fast-OpenISP is implemented in
+Python using NumPy-based vectorized operations and consists of several modular image
+processing blocks. These include luma adjustment through gain and gamma correction
+and the Brightness and Contrast Control (BCC) block,
+chroma adjustment modules such as Hue and Saturation Control (HSC) and Color
+Correction Matrix (CCM), and enhancement modules including Bilateral Noise Filtering
+(BNF) and Edge Enhancement with Hysteresis (EEH). The modular design of Fast-OpenISP
+allows individual parameters within each block to be independently controlled and
+optimized.
+
+This thesis selected a software-based ISP for the following reasons. First, a software ISP
+allows flexible customization of individual processing modules, enabling modules to
+be added, removed, or modified during experimentation. Second, software ISPs provide
+greater transparency and are easier to debug and configure compared to hardware
+implementations. Third, software ISPs allow direct injection of RAW images, which is
+often not possible with closed hardware ISP pipelines.
+
+For image acquisition, images were captured using the main rear camera
+of a Samsung Galaxy S21 FE smartphone~\cite{gsmarena_s21fe}. The camera
+features a 12-megapixel wide-angle sensor
+with RAW bit depth of 10, an f/1.8 aperture, a 26\,mm equivalent focal length, a sensor size of $1/1.76''$,
+and a pixel pitch of $1.8\,\mu$m. It supports dual-pixel phase detection autofocus
+(PDAF) and optical image stabilization (OIS). The captured RAW images had a spatial
+resolution of $4000 \times 3000$ pixels and followed a GRBG Bayer pattern.
+
+Camera calibration followed the standard pinhole camera model implementation in
+OpenCV. A $6 \times 8$ checkerboard displayed on an LED screen was captured from
+multiple viewpoints, resulting in 51 calibration images. The termination criteria
+\texttt{(cv.TERM\_CRITERIA\_EPS + cv.TERM\_CRITERIA\_MAX\_ITER, 30, 0.001)}
+were used for corner refinement and optimization. The final reprojection error was
+0.16322 pixels. Example checkerboard captures are shown in Fig.~\ref{fig:checkerboards}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth,height=0.65\textheight,keepaspectratio]{checkerboards.jpg}
+    \caption[Checkerboard images for camera calibration]{Captured checkerboard images used for camera calibration.}
+    \label{fig:checkerboards}
+\end{figure}
+
+\section{Datasets}
+
+\subsection{Training Datasets}
+
+For the RAW dataset used in both optimization stages, this thesis uses
+665 RAW images captured under diverse lighting conditions, including
+well-lit (outdoor), indoor, and low-light conditions. The dataset
+covers a wide range of scene types, such as outdoor landscapes, indoor
+scenes, object-centric views, cityscapes, and park environments. These
+diverse scenes were selected to encourage the proxy network to
+generalize across varying image structures, textures, and noise
+characteristics. To generate the proxy training targets, each RAW
+image was processed using the actual Fast-OpenISP software to obtain
+its corresponding RGB image. All collected RAW images and their
+corresponding processed RGB images were used for ISP proxy
+approximation training, as described in
+Section~\ref{subsubsec:meth-proxy-approximation}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{stage1_training_image_samples.jpg}
+\caption[Stage 1 proxy-training images]{Representative images from the Stage 1 ISP proxy-training dataset.}
+\label{fig:stage1-training-images}
+\end{figure}
+
+Table~\ref{tab:dataset_stats} summarizes the dataset composition used for training and evaluation, including the number of images under each lighting condition. Training and evaluation datasets were collected \emph{independently} through separate image acquisition processes rather than created through random splitting of a shared image pool. As a result, evaluation images were never used during proxy training, ISP optimization, or hyperparameter selection. Additional dataset statistics, including distributions of RAW metadata such as ISO, Light Value, white-balance coefficients, and shutter speed, are provided in Appendix Section~\ref{ssec:traindatastat}.
+
+RAW images were captured with the camera operating in automatic 3A mode, including auto exposure, auto white balance, auto focus, and automatic ISO selection. This acquisition strategy exposes the proxy network to a broad spectrum of imaging conditions and noise characteristics across different ISO levels, facilitating robust proxy approximation.
+
+For Stage 2 optimization with SuperPoint and DGC-Net, this thesis used subsets of the Stage 1 RAW dataset, as both models generate training samples through random synthetic warping without requiring additional annotations. Only the well-lit and low-light subsets were selected from the full dataset, while images captured under intermediate indoor lighting conditions were excluded to provide clearer separation between illumination settings. The selected subsets consist of 187 well-lit RAW images and 178 low-light RAW images, respectively. Separate optimization runs were performed for the two lighting subsets; evaluation was conducted on the independent HPatches-like dataset.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{stage2_well-lit-outdoor_training_image_samples.jpg}
+\caption[Well-lit Stage 2 training images]{Representative RAW images from the well-lit outdoor subset used for Stage 2 optimization.}
+\label{fig:stage2-training-well-lit}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{stage2_lowlight_training_image_samples.jpg}
+\caption[Low-light Stage 2 training images]{Representative RAW images from the low-light subset used for Stage 2 optimization.}
+\label{fig:stage2-training-low-light}
+\end{figure}
+
+\subsection{Evaluation Datasets}
+\label{ss:eval_data}
+Both SuperPoint and DGC-Net were evaluated using the HPatches dataset~\cite{balntas_hpatches_2017}. HPatches consists of image sequences exhibiting either illumination changes or viewpoint variations. The geometric relationships between image pairs are provided as homography matrices, obtained using a coarse-to-fine annotation procedure introduced in~\cite{mikolajczyk_performance_2005}. Sequences with viewpoint variations are restricted to planar scenes, such as walls, artworks, or other flat surfaces, which can be adequately modeled using homographies.
+
+Since the original HPatches dataset does not provide RAW images and its
+sequences were captured using different cameras, this thesis constructed
+an HPatches-like RAW dataset using the camera described in
+Section~\ref{subsection:targetISPandCamera}. This thesis collected only
+viewpoint-change sequences and excluded illumination-change sequences.
+The custom dataset comprises 55 sequences: 28 captured under well-lit
+conditions and 27 under low-light conditions. One additional low-light
+sequence could not be captured because of temporary scene occlusions and
+crowding. Each sequence contains six RAW images: one reference image and
+five images with progressively larger viewpoint changes.
+
+To make viewpoint changes consistent across sequences, the camera was
+shifted gradually to the left along the horizontal axis while other capture
+factors were kept fixed. The numbered positions in
+Fig.~\ref{fig:hpatches-gather-viz} illustrate this capture progression.
+Scenes included planar walls, posters, artworks, rough surfaces such as
+brick, concrete, and stone, reflective surfaces such as vinyl boards, and
+street art. The camera was approximately 2\,m from each planar scene in
+the reference view. The same locations were captured under both lighting
+conditions: well-lit images were taken in the afternoon, and low-light
+images between 18:00 and 19:00. The slight imbalance between the lighting
+subsets resulted from environmental constraints during data collection.
+
+Ground-truth homographies were produced using the annotation procedure
+described in Section~\ref{subsec:eval-data-annotation}. Their uncertainty
+cannot be directly quantified without an independent reference. The complete
+processed HPatches-like RAW dataset and annotations are provided in
+Appendix Section~\ref{ss:hpatcheslikeimage}.
+
+This HPatches-like RAW dataset enables this thesis to follow the
+standard evaluation protocols of both SuperPoint and DGC-Net while
+operating directly on RAW images.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{HPatches_gather_viz.png}
+\caption[HPatches-like dataset capture setup]{Illustration of the HPatches-like dataset capture setup. Numbered positions show the camera viewpoint progression across the planar scene.}
+\label{fig:hpatches-gather-viz}
+\end{figure}
+
+Additional evaluation dataset statistics are provided in Appendix Section~\ref{ss:eval-dataset-statistics}.
+
+\begin{table}[t]
+\centering
+\caption[Training and evaluation dataset sizes]{Dataset statistics for training and evaluation.}
+\label{tab:dataset_stats}
+\begin{tabular}{llc}
+\hline
+\textbf{Stage} & \textbf{Subset} & \textbf{Size} \\
+\hline
+Stage 1 (ISP Proxy Training) & All & 665 images \\
+\hline
+Stage 2 (Optimization) & Well-lit  & 187 images \\
+Stage 2 (Optimization) & Low-light & 178 images \\
+\hline
+Evaluation (HPatches-like) & Well-lit  & 28 sequences $\times$ 6 images \\
+Evaluation (HPatches-like) & Low-light & 27 sequences $\times$ 6 images \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation Data Annotation}
+\label{subsec:eval-data-annotation}
+
+Following the HPatches coarse-to-fine procedure, this thesis annotated each
+sequence's five reference-to-target pairs (H1-2--H1-6). Each pair was
+undistorted in OpenCV using the calibrated camera intrinsics. For coarse
+annotation, corresponding keypoints were manually selected to estimate a
+homography that approximately aligns the reference and target images. SIFT
+features were then detected and matched using OpenCV's FLANN-based matcher
+on the coarsely aligned pair. The fine homography was composed with the
+coarse estimate to obtain the ground-truth homography, as illustrated in
+Fig.~\ref{fig:eval-annotation}.
+
+\begin{figure}[p]
+    \centering
+    \begin{subfigure}{0.85\linewidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.32\textheight,keepaspectratio]{Eval_annotation.png}
+        \caption{Coarse-to-fine homography annotation procedure.}
+        \label{fig:eval-annotation}
+    \end{subfigure}
+
+    \vspace{0.25em}
+
+    \begin{subfigure}{0.44\linewidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{hpatchs_wl_sample.jpg}
+        \caption{Well-lit viewpoint sequences.}
+        \label{fig:hpatches-well-lit}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.44\linewidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{hpatchs_ll_sample.jpg}
+        \caption{Low-light viewpoint sequences.}
+        \label{fig:hpatches-low-light}
+    \end{subfigure}
+    \caption[HPatches-like evaluation and annotation]{HPatches-like evaluation images and the coarse-to-fine homography annotation process.}
+    \label{fig:hpatches-evaluation-examples}
+\end{figure}
+
+\clearpage
+\section{Proxy Approximation}
+\label{subsection:proxyapprox}
+
+The selected Fast-OpenISP parameters and their Stage 1 sampling ranges are listed in Table~\ref{tab:exp-isp-parameters}.
+
+\begin{table}[H]
+\centering
+\caption[Selected ISP parameters]{Selected Fast-OpenISP parameters and sampling ranges.}
+\label{tab:exp-isp-parameters}
+\small
+\renewcommand{\arraystretch}{0.9}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}p{0.32\textwidth}p{0.27\textwidth}p{0.14\textwidth}p{0.24\textwidth}@{}}
+\hline
+\textbf{ISP function} & \textbf{Parameter} & \textbf{Type} & \textbf{Range / values} \\
+\hline
+Color filter array interpolation & mode & categorical & \{malvar, bilinear\} \\
+\hline
+Gamma correction & gain & integer & [0, 1500] \\
+ & gamma & real & [0.1, 3.0] \\
+\hline
+Brightness and contrast control & brightness\_offset & integer & [0, 150] \\
+ & contrast\_gain & integer & [0, 700] \\
+\hline
+Bilateral noise filtering & \(d\) & integer & [1, 30] \\
+ & \(\sigma_{\mathrm{color}}\) & integer & [1, 100] \\
+ & \(\sigma_{\mathrm{space}}\) & integer & [1, 100] \\
+\hline
+Edge enhancement & edge\_gain & integer & [0, 1000] \\
+ & flat\_threshold & integer & [1, 10] \\
+ & edge\_threshold & integer & [1, 10] \\
+ & delta\_threshold & integer & [1, 100] \\
+\hline
+Hue and saturation control & hue\_offset & integer & [0, 179] \\
+ & saturation\_gain & integer & [0, 512] \\
+\hline
+Color correction matrix & ccm\_00 & integer & [1357, 1869] \\
+ & ccm\_01 & integer & [-847, -335] \\
+ & ccm\_02 & integer & [-254, 258] \\
+ & ccm\_10 & integer & [-390, 122] \\
+ & ccm\_11 & integer & [1036, 1548] \\
+ & ccm\_12 & integer & [-390, 122] \\
+ & ccm\_20 & integer & [-215, 297] \\
+ & ccm\_21 & integer & [-986, -474] \\
+ & ccm\_22 & integer & [1456, 1968] \\
+\hline
+\end{tabular*}
+\end{table}
+
+From the full set of Fast-OpenISP modules, this thesis selected a subset of processing blocks and
+optimized a total of 23 ISP parameters. These parameters included GAC gain and gamma,
+BCC brightness offset and contrast gain, BNF parameters $(d, \sigma_{\text{color}},
+\sigma_{\text{space}})$, EEH parameters (edge gain, flat threshold, edge threshold,
+and delta threshold), HSC hue offset and saturation gain, and the nine elements of the
+$3 \times 3$ color correction matrix (CCM). All remaining ISP parameters were fixed
+during optimization.
+
+For proxy training, this thesis modified the PyTorch implementation provided in
+\cite{ProxyOptRepo} to support RAW image inputs, as the original implementation
+was designed for different experimental settings. Following prior work on ISP
+learning~\cite{schwartz_deepisp_2019-1}, this thesis adopted the multi-scale structural
+similarity (MS-SSIM) loss as the reconstruction objective, which has been shown
+to outperform mean squared error (MSE) for perceptual image reconstruction.
+The proxy network was optimized using the SGD optimizer.
+
+During training, RAW images were randomly cropped using spatial offsets in both
+width and height, with crop sizes ranging from $192 \times 192$ to
+$1920 \times 1920$ pixels. All crop dimensions were constrained to be divisible
+by 32 to match the network architecture requirements. A total of 50{,}000 ISP
+parameter configurations were uniformly sampled and paired with the 665 captured
+RAW images to generate the proxy training dataset. The dataset was split into
+training and validation sets using an 85:15 ratio. This thesis trained the proxy using a learning rate of $10^{-3}$ and continued optimization until convergence. Representative inference results are shown in Appendix Fig.~\ref{fig:proxy_inference}.
+
+\section{Replication of Visual-Optimized ISP Configuration}
+\label{subsection:replicate}
+
+For a fair comparison, this thesis compares its Feature-Optimized ISP
+against both the default Fast-OpenISP configuration and a
+Visual-Optimized ISP configuration. The default Fast-OpenISP
+parameters correspond to the unmodified baseline provided by the
+Fast-OpenISP framework and are not tuned for either perceptual quality
+or downstream computer vision tasks. As a result, they may produce
+over-brightened or over-darkened regions that suppress edges and
+corners critical for keypoint-based models such as SuperPoint. Direct
+comparison against this untuned baseline would therefore provide
+limited insight into whether improvements come from task-oriented
+optimization or simply from correcting the default ISP configuration.
+
+The Visual-Optimized ISP serves as a strong perceptual-quality baseline, representing an ISP configuration aligned with human visual preference rather than task performance. Specifically, the goal of this thesis is to tune Fast-OpenISP to mimic the visual output of the native Samsung Galaxy S21 FE camera pipeline. To achieve this, this thesis uses the post-processed RGB images produced by the S21 FE as visual ground truth, as these images are optimized for human perception. Using the corresponding proxy outputs that approximate Fast-OpenISP,
+this thesis optimizes the Fast-OpenISP parameters through the proxy
+network by minimizing the reconstruction error between the proxy
+output and the camera-produced RGB images. This process yields a
+Visual-Optimized Fast-OpenISP configuration that closely reproduces
+the camera's visual output.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{replication_s21fe.jpg}
+\caption[S21 FE ISP replication]{Proxy-based replication of the Samsung Galaxy S21 FE ISP output, shown alongside the original ISP output and the phone ISP reference.}
+\label{fig:s21fe-isp-replication}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{comparison_pck_merge_resubmitrevise2.png}
+\caption[PCK comparison across ISP configurations]{Comparison of Percentage of Correct Keypoints (PCK) curves at different error distance thresholds for four ISP parameter configurations across five viewpoints under well-lit (top row) and low-light (bottom row) conditions. Feature-Optimized ISP using Differentiable Proxy (red line) generally shows improved performance across viewpoints and lighting conditions.}
+\label{fig:pck}
+\end{figure}
+
+\section{Optimization for SuperPoint and DGC-Net}
+
+For SuperPoint, a PyTorch implementation~\cite{pytorch_superpoint} was
+forked, and the trained proxy network was prepended to the SuperPoint
+pipeline. The SuperPoint model was initialized from a pretrained
+checkpoint trained for 170{,}000
+iterations and was frozen throughout optimization. The proxy parameters were
+also frozen, and only the encoded ISP parameters were optimized.
+
+The optimization procedure followed
+Section~\ref{subsec:meth-superpoint}. The ISP parameters were initialized using
+the Visual-Optimized configuration described in
+Section~\ref{subsection:replicate}. Photometric augmentation was disabled. At
+each iteration, the initial ISP parameters were used to process RAW images
+through the proxy (Where gradients were disabled for this ground-truth generation phase). Random homographies for warped-pair generation and
+Homographic Adaptation were generated on the fly, with 100 homographies per image
+used for Homographic Adaptation and one homography per image used for warped-pair
+generation. Gradients were accumulated over all RAW images in the subset, and
+the ISP parameters were updated using stochastic gradient descent.
+
+For DGC-Net, a PyTorch implementation~\cite{aalto_dgcnet} was forked,
+and the trained proxy network was inserted at the beginning of the
+pipeline. This thesis used a pretrained DGC-Net model provided by the
+repository, without the matchability head, and froze all network
+parameters during optimization. The proxy parameters were also
+frozen, and only the encoded ISP parameters were optimized.
+
+The optimization followed
+Section~\ref{subsec:meth-dgcnet}. Proxy-processed images were standardized
+using the mean and variance from the original DGC-Net training setup. Gradients
+were accumulated over all RAW images, and the ISP parameters were updated using
+stochastic gradient descent.
+
+Two optimization settings were evaluated in this thesis for
+SuperPoint, using learning rates of 0.01 and 0.005, and two settings
+for DGC-Net, using learning rates of 0.01 and 0.0005. All optimization
+runs were limited to 16 hours. For SuperPoint, the best checkpoint was
+selected based on the highest average Homography Correctness across
+all viewpoints. For DGC-Net, the best checkpoint was selected based on
+the lowest mean Average Endpoint Error (AEPE).
+
+\section{CMA-ES baselines}
+\label{ss:cma}
+
+This thesis compares the differentiable proxy approximation approach against the gradient-free Covariance Matrix Adaptation Evolution Strategy (CMA-ES) to evaluate whether proxy-based end-to-end optimization provides advantages over derivative-free optimization despite requiring a substantially more complex optimization setup.
+
+For CMA-ES optimization, this thesis used the Python \texttt{cma}
+package~\cite{hansen2019pycma}. Two CMA-ES configurations were
+evaluated for both SuperPoint and DGC-Net: the package default
+configuration and a constrained configuration with a maximum standard
+deviation of 0.01 over the 0--1 normalized ISP parameters. The
+better-performing configuration was selected for subsequent
+evaluation. The population size was determined using the default
+CMA-ES heuristic, $\lambda = 4 + \lfloor 3\ln(d) \rfloor$, where $d$
+denotes the optimization dimensionality. With 24 encoded ISP
+parameters, this gives a population size of 13 individuals per
+generation. All other CMA-ES parameters were kept at their default
+values.
+
+\section{Evaluation Metrics}
+
+This thesis employed separate evaluation protocols for SuperPoint and DGC-Net in accordance with their original works.
+
+For SuperPoint, this thesis followed the original evaluation
+procedure~\cite{detone_superpoint_2018} and reported standard metrics
+including Repeatability, Localization Error, Homography Correctness
+at thresholds of \{1, 3, 5, 10, 20, 50\} pixels, Nearest-Neighbor Mean
+Average Precision (NN-mAP), and Matching Score. Detailed definitions
+and computation procedures for these metrics are provided in the
+original work.
+
+In addition to these standard metrics, this thesis compared all
+configurations against the original ISP. For DGC-Net, this thesis
+evaluated the consistency of AEPE improvement, while for SuperPoint,
+it measured the win, tie, and loss rates of Homography Correctness
+across image pairs.
+
+
+\begin{table}[t]
+\centering
+\caption[Proxy reconstruction quality]{Descriptive statistics of image reconstruction quality metrics over 1000 samples. Higher values indicate better quality for PSNR and SSIM, while lower values indicate better quality for LPIPS.}
+\label{tab:proxy_reconstruction_stats}
+
+\begin{tabular}{lccccccc}
+\hline
+Metric & Mean & Std & Median & Min & Max & Q1 & Q3 \\
+\hline
+PSNR  & 24.41 & 4.07  & 25.07 & 9.76  & 33.86 & 22.05 & 27.15 \\
+SSIM  & 0.934 & 0.054 & 0.950 & 0.590 & 0.994 & 0.915 & 0.970 \\
+LPIPS & 0.149 & 0.071 & 0.131 & 0.049 & 0.591 & 0.104 & 0.173 \\
+\hline
+\end{tabular}
+
+\end{table}
+
+\section{Evaluation of Proxy Approximation}
+
+This thesis evaluates the reconstruction fidelity of the trained proxy network relative to the target ISP, Fast-OpenISP, using PSNR, SSIM, and LPIPS between proxy-generated and Fast-OpenISP RGB outputs.
+
+For LPIPS, this thesis uses the official implementation \cite{zhang2018perceptual} with the default AlexNet backbone. Higher values indicate better performance for PSNR and SSIM, while lower values indicate better performance for LPIPS.
+
+For evaluation, 1000 ISP parameter configurations normalized to
+$[0,1]$ were sampled from a Gaussian distribution centered at the
+Visual-Optimized ISP configuration with a standard deviation of 0.2,
+and each configuration was paired with one RAW image.
+
+Table~\ref{tab:proxy_reconstruction_stats} summarizes the results. The proxy achieved a mean PSNR of $24.41 \pm 4.07$ dB, SSIM of $0.934 \pm 0.054$, and LPIPS of $0.149 \pm 0.071$, indicating high structural similarity and low perceptual discrepancy to the original Fast-OpenISP outputs. Overall, the results suggest that the proxy can reasonably approximate the ISP image formation process across diverse parameter configurations.
+
+
+
+
+
+
+
+
+
+\section{Evaluation of Optimized ISP Parameters}
+
+\subsection{Evaluation Overview}
+
+All evaluations were conducted on the custom HPatches-like dataset described in Section~\ref{ss:eval_data}. For each model, the optimized configuration was selected based on the best average homography correctness for SuperPoint and the lowest average AEPE for DGC-Net. Both models were evaluated under two lighting conditions, well-lit and low-light. Further details on checkpoint selection are provided in Appendix Section~\ref{sec:runtime_analysis}. For each lighting subset, four ISP parameter configurations were evaluated:
+
+\begin{itemize}
+    \item \textbf{Original ISP Configuration (Orig-ISP)}: The default Fast-OpenISP
+    parameter configuration provided by the framework. Only minimal manual
+    adjustments to brightness and contrast were applied to ensure basic image
+    visibility, without any task-driven or perceptual optimization.
+
+    \item \textbf{Visual-Optimized ISP Configuration (VO-ISP)}: An ISP configuration
+    obtained by optimizing Fast-OpenISP parameters through the proxy network to
+    reproduce the RGB output of the native smartphone camera pipeline. This
+    configuration represents visually optimized ISP parameters and is detailed in
+    Section~\ref{subsection:replicate}.
+
+    \item \textbf{Feature-Optimized ISP Configuration (FO-ISP-Proxy)}: ISP configurations obtained using the pipeline proposed in this thesis by optimizing Fast-OpenISP parameters through a differentiable proxy network with respect to downstream deep feature extraction objectives. After optimization, the learned ISP parameters are decoded and transferred back to the actual Fast-OpenISP pipeline. The proxy network is then discarded and is not used during image processing or downstream evaluation. Separate feature-optimized configurations are learned for SuperPoint and DGC-Net. The best-performing proxy optimization settings used learning rates of 0.005 for SuperPoint and 0.0005 for DGC-Net.
+
+
+    \item \textbf{Feature-Optimized ISP Configuration via CMA-ES (FO-ISP-CMA)}: ISP configurations obtained by directly optimizing Fast-OpenISP parameters using Covariance Matrix Adaptation Evolution Strategy (CMA-ES) with respect to downstream deep feature extraction objectives. Separate configurations are learned for SuperPoint and DGC-Net. The configuration details are described in Section~\ref{ss:cma}. For both models, the default CMA-ES configuration was selected as the best-performing optimization setting.
+
+\end{itemize}
+
+\subsection{Statistical Analysis and Reporting Protocol}
+
+To simplify interpretation across metrics, quantitative results are primarily discussed relative to FO-ISP-Proxy, which represents the proposed feature-optimized differentiable proxy approach. Unless otherwise stated, \textit{significant} refers to statistical significance at $\alpha=0.05$. Pairwise comparisons for numerical metrics (e.g., repeatability, NN-mAP, Matching Score, localization error, and AEPE) were performed using the Wilcoxon signed-rank test, while homography correctness was evaluated using McNemar's test. For brevity, this thesis reports primary metric values and significance outcomes only. Complete descriptive statistics and detailed statistical results are provided in Appendix Section~\ref{ss:additional-quantitative-evaluation}.
+
+\subsection{SuperPoint Quantitative Evaluation}
+
+The quantitative evaluation results for SuperPoint are summarized in Table~\ref{tab:sp}. For localization error, both FO-ISP-Proxy and FO-ISP-CMA significantly outperform the non-feature-optimized configurations in both well-lit and low-light settings, with no significant difference between the two optimization methods. For repeatability, no significant differences are observed in the well-lit setting. In low-light, both FO-ISP methods significantly outperform Orig-ISP, but not VO-ISP, suggesting limited room for improvement in SuperPoint's keypoint repeatability.
+
+For mAP, FO-ISP-CMA significantly outperforms Orig-ISP in well-lit, while the only significant difference in low-light is between the two FO-ISP methods. The limited differences broadly follow the repeatability results. For matching score, significant differences are observed in well-lit, following a trend similar to localization error, while no significant differences are found in low-light.
+
+For Homography Correctness, differences are less consistent. In the well-lit subset, FO-ISP-CMA significantly outperforms Orig-ISP at $k=1$ and $k=3$, FO-ISP-Proxy outperforms Orig-ISP at $k=5$, and FO-ISP-CMA outperforms VO-ISP at the more relaxed threshold of $k=20$. In the low-light subset, only FO-ISP-CMA and VO-ISP differ significantly at $k=3$. The weaker differences may be partly due to the thresholded metric and RANSAC-based homography estimation.
+
+\begin{table}[!htbp]
+\centering
+\caption[SuperPoint results by lighting condition]{Stage 2 SuperPoint results on the custom HPatches-like dataset. Comparison of Original ISP, Visual-Optimized ISP, Feature-Optimized ISP using CMA-ES, and Feature-Optimized ISP using differentiable proxy under well-lit and low-light conditions. Bold indicates the best result.}
+\label{tab:sp}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|c|l|c|c|*{6}{c|}c|c|}
+\hline
+\textbf{Lighting} &
+\textbf{ISP Configuration} &
+$\uparrow$ \textbf{Repeat.} &
+\shortstack{$\downarrow$ \textbf{Loc.}\\\textbf{Err.}} &
+\multicolumn{6}{c|}{$\uparrow$ \textbf{Homography Correctness @$k$}} &
+\shortstack{$\uparrow$ \textbf{NN.}\\\textbf{MAP}} &
+\shortstack{$\uparrow$ \textbf{Match.}\\\textbf{Score}} \\
+\cline{5-10}
+ & & & &
+ \textbf{@$1$} & \textbf{@$3$} & \textbf{@$5$} & \textbf{@$10$} & \textbf{@$20$} & \textbf{@$50$} & & \\
+\hline
+Well-lit
+& Orig-ISP
+& 0.656
+& 1.024
+& 0.279 & 0.507 & 0.621 & 0.750 & 0.807 & 0.857
+& 0.757
+& 0.343 \\
+\cline{2-12}
+& VO-ISP
+& \textbf{0.658}
+& 1.023
+& 0.293 & 0.543 & 0.636 & 0.757 & 0.807 & 0.871
+& 0.766
+& 0.347 \\
+\cline{2-12}
+& FO-ISP-CMA
+& 0.657
+& 1.015
+& \textbf{0.357} & \textbf{0.593} & 0.679 & \textbf{0.779} & \textbf{0.864} & \textbf{0.886}
+& \textbf{0.774}
+& 0.352 \\
+\cline{2-12}
+& FO-ISP-Proxy
+& \textbf{0.658}
+& \textbf{1.014}
+& 0.343
+& 0.571
+& \textbf{0.686}
+& \textbf{0.779}
+& 0.850
+& \textbf{0.886}
+& 0.763
+& \textbf{0.355} \\
+\cline{2-12}
+\hline\hline
+Low-light
+& Orig-ISP
+& 0.639
+& 1.085
+& \textbf{0.259}
+& 0.511
+& 0.630
+& 0.748
+& 0.793
+& 0.837
+& \textbf{0.747}
+& 0.338 \\
+\cline{2-12}
+& VO-ISP
+& 0.644
+& 1.082
+& 0.222
+& 0.489
+& 0.622
+& 0.726
+& 0.815
+& 0.859
+& 0.735
+& 0.338 \\
+\cline{2-12}
+& FO-ISP-CMA
+& \textbf{0.647}
+& 1.072
+& 0.237 & \textbf{0.563} & 0.652 & \textbf{0.770} & 0.807 & \textbf{0.867}
+& 0.734
+& \textbf{0.341} \\
+\cline{2-12}
+& FO-ISP-Proxy
+& 0.646
+& \textbf{1.068}
+& 0.244 & 0.548 & \textbf{0.674} & 0.763 & \textbf{0.830} & \textbf{0.867}
+& 0.740
+& 0.340 \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+This thesis further compares the three optimized ISP configurations
+against Orig-ISP using the win, tie, and loss rates of Homography
+Correctness (Table \ref{tab:superpoint_correctness_improvement}). Both
+FO-ISP-CMA and FO-ISP-Proxy achieve higher win rates than VO-ISP under
+both lighting conditions. FO-ISP-Proxy also shows slightly lower loss
+rates than FO-ISP-CMA in both settings. However, the high tie rates
+indicate that most comparisons produce no change in Homography
+Correctness. More evaluation pairs would be needed to determine
+whether the differences are consistent.
+
+\begin{table}[!htbp]
+\centering
+\caption[SuperPoint correctness versus Orig-ISP]{
+SuperPoint homography correctness comparison relative to the Orig-ISP baseline.
+Win, tie, and loss denote the percentages of image pair--threshold comparisons
+where the compared ISP configuration is better than, equal to, or worse than Orig-ISP, respectively.
+}
+\label{tab:superpoint_correctness_improvement}
+
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccc@{}}
+\hline
+Subset & ISP Config & Win (\%) & Tie (\%) & Loss (\%) \\
+\hline
+Well-lit
+& VO-ISP       & 5.48 & 90.48 & 4.05 \\
+& FO-ISP-CMA   & 8.93 & 87.74 & 3.33 \\
+& FO-ISP-Proxy & 7.26 & 90.36 & 2.38 \\
+\hline
+Low-light
+& VO-ISP       & 3.46 & 92.35 & 4.20 \\
+& FO-ISP-CMA   & 6.17 & 89.63 & 4.20 \\
+& FO-ISP-Proxy & 6.42 & 89.63 & 3.95 \\
+\hline
+\end{tabular*}
+
+\end{table}
+
+ISP optimization shows the clearest and most consistent effect on
+localization error, while repeatability and mAP show limited
+differences, matching score shows condition-dependent differences,
+and Homography Correctness exhibits less consistent trends across
+thresholds. Further interpretation is provided in
+Section~\ref{ss:sp_discuss}.
+
+\subsection{SuperPoint Optimization Analysis}
+
+Experiments in this thesis compared dynamic and deterministic
+homographic adaptation. In the dynamic setting, pseudo-ground truth
+was generated from the current proxy output, which changes with the ISP
+parameters being optimized. This caused the ISP parameters to
+gradually degenerate, producing featureless images
+(Fig.~\ref{fig:sp_degradation}). Diagnostic experiments showed that
+this degeneration was consistent across optimization methods,
+learning rates, gradient accumulation settings, and training image
+domains.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{superpoint_degradation.png}
+\caption[SuperPoint optimization degeneration]{Feedback loop in SuperPoint ISP optimization. The ISP-processed image affects pseudo-ground-truth generation through Homographic Adaptation, allowing the optimizer to reduce the loss by suppressing image details and keypoints.}
+\label{fig:sp_degradation}
+\end{figure}
+
+Accordingly, this thesis used deterministic homographic adaptation
+with the joint detector and descriptor loss, where pseudo-ground truth
+was generated from images produced by the initial ISP parameters and
+kept fixed throughout optimization. This prevented the degeneration
+problem, but also constrained the optimization and resulted in only
+marginal improvements for both FO-ISP configurations.
+
+The experiments in this thesis further show that using only the descriptor loss still leads to a degeneration trend even with deterministic Homographic Adaptation. Using both losses with the descriptor loss weight increased from $\lambda=1$ to $\lambda=5$ to approximately match the detector loss magnitude prevented degeneration, but did not produce substantially better results than the default $\lambda=1$ configuration.
+
+The following diagnostic analysis examines these outcomes across optimization methods, learning rates, gradient accumulation settings, training data, and loss formulations. Potential solutions are further discussed in Section~\ref{ss:sp_discuss}.
+
+\subsubsection{Diagnostic Analysis of SuperPoint Behavior}
+\label{sec:sp_degen_diag}
+
+The experiments investigate whether SuperPoint degeneration is caused by a feedback loop in which changes to the optimized ISP output alter the pseudo-ground truth regenerated through Homographic Adaptation. The optimizer may therefore exploit changes in its own supervision. The configurations are summarized in Table~\ref{tab:sp_wl_optimization_experiments}, and their metric trajectories are shown in Fig.~\ref{fig:sp_sweep}.
+
+\begin{table}[H]
+\centering
+\caption[SuperPoint diagnostic configurations]{Optimization configurations used in the SuperPoint degeneration analysis on the well-lit dataset. GAC denotes gradient accumulation, and desc. denotes descriptor-loss-only optimization.}
+\label{tab:sp_wl_optimization_experiments}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{cl}
+\hline
+\textbf{ID} & \textbf{Configuration} \\
+\hline
+P1 & Proxy, $\mathrm{lr}=10^{-2}$, GAC=32, $\lambda=5$ \\
+P2 & Proxy, $\mathrm{lr}=10^{-2}$, HPatches, GAC=32, $\lambda=5$ \\
+P3 & Proxy, $\mathrm{lr}=5{\times}10^{-4}$, GAC=32, $\lambda=5$ \\
+P4 & Proxy, $\mathrm{lr}=5{\times}10^{-3}$, GAC=187, $\lambda=5$ \\
+P5 & Proxy, $\mathrm{lr}=5{\times}10^{-3}$, GAC=32, $\lambda=1$ \\
+P6 & Proxy, $\mathrm{lr}=5{\times}10^{-3}$, GAC=187, $\lambda=1$ \\
+P7 & Proxy, $\mathrm{lr}=5{\times}10^{-3}$, GAC=187, $\lambda=1$, deterministic \\
+P8 & Proxy, $\mathrm{lr}=10^{-2}$, GAC=187, $\lambda=1$, deterministic \\
+P9 & Proxy, $\mathrm{lr}=5{\times}10^{-3}$, GAC=187, descriptor loss only \\
+P10 & Proxy, $\mathrm{lr}=5{\times}10^{-3}$, GAC=187, descriptor loss only, deterministic \\
+P11 & Proxy, $\mathrm{lr}=5{\times}10^{-3}$, GAC=187, $\lambda=5$, deterministic \\
+C1 & CMA-ES, max. std.=0.01 \\
+C2 & CMA-ES, default configuration, deterministic \\
+C3 & CMA-ES, max. std.=0.01, deterministic \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{superpoint_optimization_metrics_sweep_paper2.png}
+\caption[SuperPoint metrics during optimization]{SuperPoint metrics over optimization time for the configurations in Table~\ref{tab:sp_wl_optimization_experiments}. P1--P6 and P9 use dynamic Homographic Adaptation and exhibit degradation across data domains and optimization settings. Deterministic configurations are generally more stable, except P10, which uses only descriptor loss.}
+\label{fig:sp_sweep}
+\end{figure}
+
+For proxy optimization, P1 shows a clear degradation trend: repeatability, matching score, and mAP decrease while localization error increases. P2 uses the HPatches-like evaluation dataset for training to test the effect of domain shift. It was stopped early because degradation persisted, suggesting that the training domain is not its primary cause.
+
+P3 uses a lower learning rate, which slows but does not prevent degradation. P4 increases gradient accumulation to match the number of training images, reducing optimization stochasticity, but degradation still occurs. P5 and P6 reduce the descriptor-loss weight from $\lambda=5$ to $\lambda=1$; both degrade during approximately the first five hours before becoming largely stationary. P9 removes the detector loss and optimizes only the descriptor loss, yet degradation still occurs. This suggests that the detector loss is not the sole cause; the optimizer may reduce dense descriptor-map errors in regions that do not correspond to keypoints and therefore do not improve inference-time detection.
+
+P7 and P8 use deterministic Homographic Adaptation with different learning rates and show relatively stable trends, indicating that dynamically changing pseudo-ground truth is an important factor. However, P10 also uses deterministic Homographic Adaptation and only the descriptor loss, and still degrades. P11 uses both losses with the descriptor-loss weight increased to $\lambda=5$ to approximately match the detector-loss magnitude. It avoids the degradation observed in P10, but does not substantially improve on P7.
+
+The CMA-ES experiments show a similar pattern: C1 uses dynamic Homographic Adaptation and degrades, while deterministic configurations C2 and C3 are more stable. Taken together, these results support a feedback-loop explanation in which ISP optimization exploits changes in pseudo-ground-truth supervision, rather than degeneration being specific to a particular optimizer. They also show that fixing pseudo-ground truth alone is insufficient when optimizing only the descriptor loss. With deterministic supervision, increasing the descriptor-loss weight to $\lambda=5$ prevents degeneration but does not substantially improve on P7; the fixed initial pseudo-ground truth may limit further optimization progress.
+
+\subsection{DGC-Net Quantitative Evaluation}
+
+For DGC-Net, the AEPE results are reported in Table~\ref{tab:aepe_eval}. Under well-lit conditions, FO-ISP-Proxy generally achieved lower AEPE than the other configurations. The improvements became more pronounced under low-light conditions, where FO-ISP-Proxy achieved significant gains across all evaluated viewpoints. In contrast, the VO-ISP configuration yielded only marginal improvements over Orig-ISP, whereas FO-ISP-Proxy consistently reduced AEPE under both lighting conditions.
+
+\begin{table}[!htbp]
+\centering
+\caption[DGC-Net AEPE by viewpoint and lighting]{DGC-Net AEPE evaluation (mean $\pm$ standard deviation) for dense feature matching across viewpoint changes H1--2 to H1--6 under well-lit and low-light conditions. Parenthetical lighting labels indicate cross-evaluation using FO-ISP-Proxy optimized on the other lighting subset. Among the independently optimized configurations, FO-ISP-Proxy achieves the lowest mean AEPE across all viewpoint changes and lighting conditions. Bold values indicate the lowest mean AEPE across all evaluated configurations.}
+\label{tab:aepe_eval}
+\renewcommand{\arraystretch}{1.25}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|l|c|c|c|c|c|}
+\hline
+\textbf{Subset} &
+\textbf{ISP Configuration} &
+\textbf{H1--2} &
+\textbf{H1--3} &
+\textbf{H1--4} &
+\textbf{H1--5} &
+\textbf{H1--6} \\
+\hline
+Well-lit
+& Orig-ISP
+& 1.117 $\pm$ 0.579
+& 1.761 $\pm$ 1.632
+& 3.290 $\pm$ 3.041
+& 8.285 $\pm$ 5.680
+& 20.619 $\pm$ 10.686 \\
+\cline{2-7}
+& VO-ISP
+& 1.201 $\pm$ 1.299
+& 1.759 $\pm$ 2.279
+& 3.498 $\pm$ 3.951
+& 8.289 $\pm$ 6.706
+& 21.193 $\pm$ 9.922 \\
+\cline{2-7}
+& FO-ISP-CMA
+& 1.115 $\pm$ 0.427
+& 1.614 $\pm$ 0.993
+& 3.485 $\pm$ 3.318
+& 8.208 $\pm$ 5.193
+& 20.325 $\pm$ 8.131 \\
+\cline{2-7}
+& FO-ISP-Proxy
+& \textbf{0.822 $\pm$ 0.273}
+& \textbf{1.266 $\pm$ 0.994}
+& \textbf{3.019 $\pm$ 3.104}
+& \textbf{8.026 $\pm$ 5.453}
+& 20.203 $\pm$ 10.189 \\
+\cline{2-7}
+& FO-ISP-Proxy (Low-light) & 0.909 $\pm$ 0.436 & 1.442 $\pm$ 1.116 & 3.290 $\pm$ 3.136 & 8.177 $\pm$ 5.388 & \textbf{19.262 $\pm$ 8.477} \\
+\hline\hline
+Low-light
+& Orig-ISP
+& 2.352 $\pm$ 3.257
+& 3.433 $\pm$ 4.699
+& 5.758 $\pm$ 8.427
+& 11.268 $\pm$ 12.484
+& 25.854 $\pm$ 18.634 \\
+\cline{2-7}
+& VO-ISP
+& 2.049 $\pm$ 2.753
+& 3.275 $\pm$ 4.826
+& 5.624 $\pm$ 8.884
+& 10.754 $\pm$ 11.285
+& 25.567 $\pm$ 18.259 \\
+\cline{2-7}
+& FO-ISP-CMA
+& 1.841 $\pm$ 2.539
+& 2.306 $\pm$ 2.374
+& 4.687 $\pm$ 6.404
+& 9.234 $\pm$ 8.483
+& 21.862 $\pm$ 11.991 \\
+\cline{2-7}
+& FO-ISP-Proxy
+& 1.522 $\pm$ 2.495
+& \textbf{1.755 $\pm$ 1.517}
+& \textbf{4.281 $\pm$ 5.997}
+& 9.135 $\pm$ 9.693
+& \textbf{21.446 $\pm$ 10.441} \\
+\cline{2-7}
+& FO-ISP-Proxy (Well-lit) & \textbf{1.489 $\pm$ 2.127} & 2.021 $\pm$ 2.435 & 4.427 $\pm$ 6.441 & \textbf{9.101 $\pm$ 10.094} & 22.530 $\pm$ 13.413 \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+Regarding the statistical significance tests on AEPE across all image pairs, the results for Viewpoint 6 show little difference among the ISP configurations in either lighting subset. This is likely due to the extreme perspective distortion at this viewpoint, which results in only marginal differences in mean AEPE but substantially larger standard deviations across all configurations. FO-ISP-Proxy exhibits statistically significant improvements over VO-ISP at Viewpoint H1-4 in the well-lit subset and at Viewpoints H1-2 through H1-5 in the low-light subset.
+
+Furthermore, FO-ISP-Proxy consistently achieves lower standard deviations than VO-ISP across viewpoints, suggesting that it provides more stable matching performance, whereas VO-ISP exhibits greater variability, producing either substantially better or worse results depending on the image pair. Compared with FO-ISP-CMA, FO-ISP-Proxy also demonstrates statistically significant improvements at Viewpoints H1-2 through H1-4 in both lighting subsets.
+
+Table~\ref{tab:dgcnet_improvement_summary} summarizes the AEPE improvements of the three optimized ISP configurations relative to the Orig-ISP baseline. Consistency was measured as the proportion of image pairs in the evaluation dataset for which a configuration achieved a lower AEPE than the Orig-ISP baseline.
+
+\begin{table}[!htbp]
+\centering
+\caption[DGC-Net AEPE improvement over Orig-ISP]{
+DGC-Net improvement over Orig-ISP. Positive values indicate AEPE reduction. Consistency is the proportion of pairs with positive improvement. Mean and median denote AEPE reduction. Negative values indicate higher AEPE than Orig-ISP.
+}
+\label{tab:dgcnet_improvement_summary}
+
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llccc@{}}
+\hline
+Subset & ISP Config & Consistency & Mean & Median \\
+\hline
+Well-lit
+& VO-ISP        & 0.586 & $-0.393$ & 0.077 \\
+& FO-ISP-CMA    & 0.407 & 0.065 & $-0.113$ \\
+& FO-ISP-Proxy  & \textbf{0.757} & \textbf{0.347} & \textbf{0.198} \\
+\hline
+Low-light
+& VO-ISP        & 0.615 & 0.279 & 0.046 \\
+& FO-ISP-CMA    & 0.593 & 1.747 & 0.174 \\
+& FO-ISP-Proxy  & \textbf{0.770} & \textbf{2.105} & \textbf{0.317} \\
+\hline
+\end{tabular*}
+
+\end{table}
+
+As shown in Table~\ref{tab:aepe_eval}, FO-ISP-CMA and FO-ISP-Proxy
+achieve similar mean AEPE values at the more challenging viewpoints.
+However, Table~\ref{tab:dgcnet_improvement_summary} shows that
+FO-ISP-CMA yields substantially lower median AEPE improvements than
+FO-ISP-Proxy in the low-light subset and even negative median
+improvements in the well-lit subset.
+
+Furthermore, FO-ISP-CMA exhibits lower consistency than both FO-ISP-Proxy and VO-ISP, despite having a higher mean AEPE improvement than VO-ISP. This suggests that in well-lit subset, FO-ISP-CMA achieves large improvements on a limited number of image pairs while performing worse on the majority of the evaluation dataset. In contrast, FO-ISP-Proxy consistently outperforms both VO-ISP and FO-ISP-CMA, achieving higher consistency as well as greater mean and median AEPE improvements across both subsets.
+
+Parameters optimized on each lighting subset were cross-evaluated on the other. Statistical tests generally showed no significant differences across lighting conditions or viewpoints, except at H1-2 and H1-3 under well-lit conditions, where FO-ISP-Proxy (Low-light) performed slightly worse than FO-ISP-Proxy trained on well-lit data.
+
+A similar trend was observed for PCK \ref{fig:pck}. In the well-lit subset, the FO-ISP-CMA curve lies slightly below that of VO-ISP, whereas in the low-light subset it lies slightly above. In contrast, FO-ISP-Proxy achieves relatively higher PCK at lower distance thresholds than both VO-ISP and FO-ISP-CMA.
+
+Comprehensive statistical testing results are provided in Appendix Section~\ref{ss:additional-quantitative-evaluation}.
+
+\subsection{DGC-Net Optimization Analysis}
+
+Figure~\ref{fig:dgc_eval_sweep} illustrates the AEPE throughout the optimization process for the proxy-based and CMA-ES-based optimization methods. Similar trends are observed across nearly all viewpoints and lighting conditions. The default CMA-ES configuration exhibits highly unstable optimization behavior with non-monotonic AEPE trajectories. In contrast, the CMA-ES variant with a constrained maximum standard deviation per generation produces more stable optimization curves but shows little evidence of decrement within the optimization time.
+
+The proxy-based optimization demonstrates substantially more stable behavior for both learning-rate settings than either CMA-ES variant. Both learning-rate configurations steadily reduce AEPE throughout optimization without the drastic divergence observed in the CMA-ES methods.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{ema_overlay_time_bothset_resubmit.png}
+\caption[DGC-Net AEPE during optimization]{A comparison of DGC-Net AEPE over optimization time for the evaluated proxy and CMA-ES configurations. Both proxy configurations exhibit more stable and generally monotonic optimization trajectories than the CMA-ES configurations, with lower final AEPE.}
+\label{fig:dgc_eval_sweep}
+\end{figure}
+
+\subsection{Qualitative Evaluation}
+
+The qualitative evaluation of SuperPoint is presented in Fig.~\ref{fig:sp_comparison}, which compares four ISP configurations across four example image pairs. Alignment quality is visualized using overlay-based disparity images constructed from the ground-truth target image, captured from the actual camera viewpoint, and the source image warped using the estimated homography. The warped source is assigned to the blue channel and overlaid with the target in the red channel. Well-aligned regions appear purple, while misalignments appear as distinct red or blue edges after remapping the overlay to grayscale. Green boxes mark zoomed regions for closer comparison.
+
+Both FO-ISP configurations show some qualitative improvement over Orig-ISP and VO-ISP, particularly for larger viewpoint changes such as H1-5 and H1-6. However, red-blue misalignments remain visible in some pairs, indicating differences in homography estimation quality. For smaller viewpoint changes, visual differences are generally subtle. Although such differences are reflected numerically by the homography correctness metric, they are not sufficiently consistent to yield statistically significant differences in the corresponding hypothesis tests.
+
+For DGC-Net, Fig.~\ref{fig:dgc_comparison} compares four ISP configurations across four example image pairs. The warped images were generated by bilinearly sampling the source using the dense flow fields estimated by DGC-Net. To isolate differences due to flow estimation, all four flow fields were applied to images processed with Orig-ISP when computing the residuals. Residuals, defined as pixel-wise differences between the target and warped images, are visualized using the inferno colormap, where darker regions indicate smaller residuals and more accurate flow estimation. Green boxes mark zoomed regions for closer comparison.
+
+While most improvements are subtle and occur at the pixel level, visible differences can be observed in Fig.~\ref{fig:dgc_comparison}, particularly in regions with large perspective changes along the left side of the images. These regions are highlighted with colored bounding boxes. Among the evaluated configurations, FO-ISP-Proxy generally produces the lowest residuals, indicating reduced alignment errors compared with VO-ISP and Orig-ISP.
+
+Additional qualitative comparisons for both SuperPoint and DGC-Net are provided in Appendix Section~\ref{ss:additional-visual-comparisons}.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.85\linewidth}
+\centering
+\includegraphics[width=\linewidth]{SP_figure_to_put_on_paper_resubmit.jpg}
+\caption{SuperPoint homography overlays.}
+\label{fig:sp_comparison}
+\end{subfigure}
+\par\smallskip
+\begin{subfigure}{0.85\linewidth}
+\centering
+\includegraphics[width=\linewidth]{dgc_figure_resubmitrevise_4.jpg}
+\caption{DGC-Net flow residuals.}
+\label{fig:dgc_comparison}
+\end{subfigure}
+\caption[Qualitative comparisons of SuperPoint and DGC-Net]{Qualitative comparison of SuperPoint homography estimation and DGC-Net flow estimation across four ISP configurations.}
+\end{figure}

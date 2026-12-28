@@ -1,0 +1,183 @@
+\chapter{Discussion}
+
+\section{Discussion on SuperPoint Results}
+\label{ss:sp_discuss}
+
+The evaluated FO-ISP configurations provide limited improvement for
+SuperPoint. Localization error shows the most consistent improvement
+over the non-FO-ISP configurations, whereas repeatability and mAP
+change only marginally. Homography correctness shows statistically
+significant improvements in some individual comparisons between the
+FO-ISP configurations and Orig-ISP, while only one significant
+comparison is observed between FO-ISP-CMA and VO-ISP. Overall, however,
+the differences in Homography Correctness, a downstream evaluation
+metric, are sparse and do not indicate consistent improvements across
+the dataset.
+
+A possible explanation is the use of Homographic Adaptation for
+generating pseudo ground-truth keypoints. Since the pretrained
+SuperPoint checkpoint may already detect and describe keypoints close
+to those represented by the aggregated pseudo ground truth, the
+potential for further improvement in repeatability and mAP may be
+limited.
+
+More importantly, the optimization loss is evaluated against a fixed
+set of pseudo ground-truth keypoints and therefore does not directly
+encourage the detection of additional repeatable keypoints.
+
+Initial experiments in this thesis attempted to dynamically regenerate
+the pseudo ground truth using the current ISP parameters. However,
+this created a feedback loop between the optimized ISP and its
+supervision, resulting in degeneration toward trivial solutions, as
+demonstrated in Section~\ref{sec:sp_degen_diag}.
+Therefore, this thesis adopted deterministic Homographic Adaptation
+with fixed pseudo ground truth. While this prevented degeneration, it
+may have further limited the optimization headroom, contributing to
+the relatively small improvements observed across the evaluated
+metrics.
+
+Diagnostic experiments in this thesis also indicate that the balance
+between detector and descriptor losses affects optimization
+stability. Descriptor loss alone still caused degeneration under
+deterministic Homographic Adaptation, while increasing its weight to
+\(\lambda=5\), approximately matching the detector loss magnitude,
+prevented degeneration but produced no significant performance
+difference from the joint loss with \(\lambda=1\). This suggests that
+jointly optimizing both losses provides a more stable objective
+without clear benefit from increasing the descriptor loss weight.
+
+These results suggest that, under the methods and experimental
+settings evaluated in this thesis, the practical benefits of FO-ISP
+optimization for SuperPoint may be limited. Possible directions for
+future work include improving the quality of the pseudo ground truth
+using stronger keypoint extraction or aggregation methods,
+introducing regularization terms such as image entropy to suppress
+degenerate solutions, and developing objectives that more directly
+optimize downstream performance metrics. The latter may be
+particularly feasible for the proxy-based approach, although the
+differentiability and stability of such objectives would need to be
+considered.
+
+\section{Discussion on DGC-Net Results}
+\label{ss:dgc_discuss}
+
+In contrast to SuperPoint, DGC-Net shows several statistically
+significant improvements in AEPE, especially under low-light
+conditions. DGC-Net is an end-to-end dense matching model, and its
+training and evaluation are more directly related to correspondence
+quality. This may partly explain why the differentiable proxy method
+shows clearer improvements, as the gradient can provide a more
+direct signal for optimization.
+
+Among the evaluated configurations, FO-ISP-Proxy generally shows
+improved performance compared with the other three ISP
+configurations. This differs from SuperPoint, where both FO-ISP
+configurations show similar results. As shown in
+Fig.~\ref{fig:dgc_eval_sweep}, the proxy-based configurations also
+show more stable optimization than the CMA-ES configurations under
+both lighting conditions. This suggests that the gradient provided
+by the proxy may be useful for optimizing DGC-Net.
+
+The cross-evaluation results generally show no statistically
+significant performance differences when FO-ISP-Proxy optimized on
+one lighting subset is evaluated on another, except at viewpoints
+H1-2 and H1-3 under well-lit conditions, where the low-light
+configuration performs slightly worse. As shown in
+Figs.~\ref{fig:cam_stat_train} and~\ref{fig:cam_stat_hpatchesv4.1}
+in the Appendix, the main differences between the
+lighting subsets involve ISO, light value, and white balance, which
+affect image noise, exposure, and color balance. The subsets also
+differ in scene environments, colors, and contrast. Despite these
+variations, the limited performance differences suggest that
+FO-ISP-Proxy is robust to lighting-related variations under the
+experimental settings of this thesis.
+
+Additionally, the substantial downsampling required for DGC-Net
+inputs may attenuate some noise differences between lighting
+conditions. These findings suggest that strictly separating training
+images by lighting conditions may not be necessary, and a
+mixed-lighting training dataset may be a viable alternative. However,
+further experiments are needed to verify this possibility.
+
+Visually, although Orig-ISP and VO-ISP produce noticeably different
+image contrast, their quantitative performance is relatively similar.
+This suggests that overall image contrast alone does not explain the
+observed performance differences. FO-ISP-CMA produces relatively
+brighter and more saturated images. While this improves performance
+for some image pairs, it also degrades performance for others,
+particularly under well-lit conditions, as indicated by its negative
+median improvement in Table~\ref{tab:dgcnet_improvement_summary}. In
+contrast, FO-ISP-Proxy generally produces images with stronger
+contrast but lower overall brightness, while preserving more details
+in bright regions. Interestingly, both FO-ISP methods produce images
+that appear more desaturated and exhibit noticeable color shifts
+compared with Orig-ISP and VO-ISP.
+
+\section{Limitations and Future Work}
+
+This thesis extends ISP optimization toward downstream deep feature
+extraction and matching tasks. However, several limitations remain.
+First, the experiments used a single camera setup and only seven
+basic ISP functions. Second, although both keypoint-based and
+keypoint-free feature matching paradigms were considered, the
+evaluation was limited to SuperPoint and DGC-Net. Third, both the
+proxy-based and CMA-ES optimization methods were initialized from a
+Visual-Optimized ISP (VO-ISP) configuration and performed local
+refinement. Fourth, potential distribution differences between the
+training and evaluation datasets were not explicitly addressed.
+
+Furthermore, both models have additional optimization
+hyperparameters that remain to be explored. In the final systematic
+evaluation, these parameters were largely kept fixed, leaving further
+opportunities for optimization. Exploring a Neural ISP for
+end-to-end optimization from RAW images to local feature extraction
+is also a promising direction for future work.
+
+Consequently, the framework assumes that VO-ISP provides a suitable
+starting point and was not evaluated from arbitrary or poorly
+initialized ISP configurations. Finally, the experiments focused on
+planar scenes, despite DGC-Net being applicable to more general
+non-planar correspondence scenarios. Future studies should evaluate
+a wider range of ISP pipelines, camera systems, downstream models,
+environmental conditions, and optimization initialization
+strategies, and investigate the SuperPoint optimization solutions
+discussed in Section~\ref{ss:sp_discuss}.
+
+Further investigation is needed to understand the sensitivity of
+individual ISP parameters and image processing operations to
+downstream feature extraction and matching performance, identifying
+which ISP components contribute most to correspondence quality. The
+influence of input-domain variations, including lighting conditions
+and scene characteristics, should also be examined to better
+understand their effects on correspondence quality.
+
+Since local features underpin higher-level applications such as
+visual localization, SLAM, Augmented Reality (AR), and image
+retrieval, future work should investigate whether feature-oriented
+ISP optimization generalizes across broader feature models,
+real-world environments, and system-level tasks.
+
+\section{Conclusion}
+
+This thesis investigated task-driven ISP parameter optimization for
+deep local feature extraction and matching. The evaluation covered
+SuperPoint and DGC-Net on a custom HPatches-like RAW dataset under
+well-lit and low-light conditions, comparing the original ISP,
+visual-optimized ISP, proxy-based optimization, and CMA-ES.
+
+The results show that the benefits of ISP optimization depend on the
+downstream model and objective. DGC-Net showed the clearest gains:
+FO-ISP-Proxy reduced AEPE across multiple viewpoints and lighting
+conditions and produced more stable optimization trajectories than
+the evaluated CMA-ES configurations. For SuperPoint, localization
+error improved most consistently, while repeatability and mAP changed
+less and Homography Correctness improvements were mixed.
+
+The SuperPoint diagnostics also identified a feedback loop between
+dynamic Homographic Adaptation and ISP optimization that can lead to
+degenerate outputs. Fixed pseudo-ground truth prevented the main
+degeneration observed in those experiments, but further performance
+gains remained limited. Overall, this thesis demonstrates that
+task-driven ISP optimization can benefit geometric vision pipelines,
+while its effectiveness depends on the supervision strategy, loss
+formulation, and downstream model.

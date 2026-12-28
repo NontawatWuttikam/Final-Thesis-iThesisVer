@@ -1,0 +1,67 @@
+{
+  "thesisId": "71cdaa33-f1ed-46cc-922b-927b43cec070",
+  "locale": "en",
+  "profile": "cu",
+  "template": {
+    "tenant": "285fa005-691d-431d-ab4c-701ad79722fa",
+    "lang": "en"
+  },
+  "bib": "biblatex",
+  "chapters": [
+    {
+      "file": "chapters/ch1",
+      "title": "Introduction"
+    },
+    {
+      "file": "chapters/ch2",
+      "title": "Review of Literature"
+    },
+    {
+      "file": "chapters/ch3",
+      "title": "Methodology"
+    },
+    {
+      "file": "chapters/ch4",
+      "title": "Experiments"
+    },
+    {
+      "file": "chapters/ch5",
+      "title": "Discussion"
+    }
+  ],
+  "appendices": [
+    {
+      "file": "appendices/supplementary",
+      "title": "Supplementary Material"
+    },
+    {
+      "file": "appendices/publications",
+      "title": "List of Publications"
+    }
+  ],
+  "fonts": {
+    "main": {
+      "preset": "th-sarabun"
+    }
+  },
+  "metadataUpdatedAt": "b082f077031747e9",
+  "createdAt": "2026-12-28T07:54:23.256Z",
+  "updatedAt": "2026-12-28T07:54:23.964Z",
+  "generated": {
+    "ithesis-base.sty": "391e5ef576076870a079f31c9c116cee7f16ab5ed75ef391f2c74dd938fdb13c",
+    "ithesis-fonts.sty": "4eccf177f5504bcb3e808c25317820da8ae8a5c6f164144c3999b1b9ce7290a9",
+    "ithesis-thesis.cls": "5172d65509b3763ab827888e16d371cb6b662fcfe1bbd4203d2c72bc70beaae9",
+    "frontmatter/abstract-en.tex": "bd455ab28991c86320140a2aae34b4217e7f82afaf74bde9f2b9a7f6776df52f",
+    "frontmatter/abstract-th.tex": "6273e2ed90e69d4468cd6179794dab57ff128475f000fb3593b7f7506fcf73f2",
+    "frontmatter/acknowledgements-en.tex": "3f042548dd024d6d05dfea9785766cdb4efb075ab9b703374d6ebeac20b0fd8e",
+    "frontmatter/approval.tex": "db27e7df03fc2e872df4212e3476a29caa369235ec3ac72a112cefa58c833c54",
+    "frontmatter/biography.tex": "aa9425f4ea6586724e86802380ad30c5f4b4ce5d0c8449825c7e0ae670e7a95f",
+    "frontmatter/cover.tex": "20491b64e60cbd9be218f2a200340ec263d9699b7a27282ac9f1d224c34812cb",
+    "frontmatter/lists.tex": "74f6578b29b92d2fc9f4f8b8b10884424515c6e7d33bfbc1198d4dd3ae438ec8",
+    "ithesis-profile.sty": "1ce992656841a2b65e5415a2678c3027f98e5c7d8315555a8096eebb37986f76",
+    "latexmkrc": "7f019e3272144ceb2afca3a15b7b2472de6b649f52a766edd14848eab67cf568",
+    "main.tex": "e8ad4add330d1a3a84b5e7e0d33fafde9397a744ea5468291a28f0808235abe8",
+    "ithesis/fonts.tex": "5b4f70e34a3f1c6578f839c18a20d56364f15835c988618fe5faf8b6a54186f8",
+    "ithesis/bib.tex": "5b369b90c30f6d21bf82da86de76c46ea2fcc767c2b0dcf8cb62ca0e2991ada6"
+  }
+}

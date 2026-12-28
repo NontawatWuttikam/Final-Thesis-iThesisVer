@@ -1,0 +1,236 @@
+\chapter{Review of Literature}
+
+\section{Deep learning application on ISP}
+
+Deep learning has been applied to image signal processing in two related
+but distinct ways. One line of work learns an image-processing pipeline
+from input and target image pairs, replacing some or all of the
+traditional ISP with a neural network. Another line of work learns a
+differentiable proxy that approximates an existing ISP, so that its
+explicit processing parameters can be optimized while retaining the
+original pipeline for deployment. The first approach learns image
+processing behavior; the second approximates a particular ISP to
+support parameter search.
+This distinction is illustrated in Fig.~\ref{fig:isp-learning-proxy}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{ISP_learning_vs_proxy.png}
+\caption[ISP learning and proxy learning]{Conceptual comparison of end-to-end ISP learning and proxy-based ISP optimization. Sources: \citep{schwartz_deepisp_2019-1, ethan_tseng_hyperparameter_2019}.}
+\label{fig:isp-learning-proxy}
+\end{figure}
+
+DeepISP \citep{schwartz_deepisp_2019-1} is an early example of
+end-to-end neural ISP learning. It uses a residual convolutional
+network to map images produced by bilinear interpolation to processed
+images. The authors first studied joint denoising and demosaicing, then
+evaluated a full ISP-learning pipeline for low-light images using
+longer-exposure images as references. Their reconstruction objective
+combines mean squared error (MSE) and multi-scale structural similarity
+(MS-SSIM), balancing pixel-level accuracy with structural similarity.
+The low-light results were evaluated against a hardware ISP and showed
+improvements in perceptual quality. The use of a structural similarity
+term is relevant to ISP approximation because pixelwise MSE can penalize
+small color differences heavily and may not reflect structural image
+quality \citep{yeganeh_cross_2014, zhou_photoacoustic_2021}.
+
+CameraNet \citep{liang_cameranet_2019} addresses the fact that the
+functions in a conventional ISP are not independent: later processing
+stages can substantially change the characteristics of earlier
+outputs. Rather than representing the entire pipeline with a single
+network, CameraNet divides processing into restoration and enhancement
+stages. Its Restore-Net performs operations such as demosaicing
+refinement, white balancing, and denoising, while Enhance-Net handles
+tone mapping, contrast enhancement, and color manipulation. The two
+stages use U-Net-style architectures and are trained with losses suited
+to their respective functions. The authors evaluate the approach on
+datasets for low-light denoising, burst restoration, and image
+retouching, reporting improvements over traditional and prior
+learning-based methods on image-quality measures.
+
+Although neural ISP methods can learn complex processing behavior,
+they generally replace the conventional ISP with a learned pipeline.
+In contrast, proxy-based ISP optimization retains an existing ISP and
+its interpretable parameterization. Tseng et al.
+\citep{ethan_tseng_hyperparameter_2019} use a convolutional neural
+network to approximate a black-box ISP, then optimize the proxy
+parameters with gradients from an image-quality or downstream-task
+objective. The optimized parameters are transferred to the original
+ISP. This distinction is important when the goal is to tune a deployed
+hardware or software ISP, rather than to replace it with a new
+image-processing model.
+The proxy-optimization stages are illustrated in
+Fig.~\ref{fig:tseng-proxy-pipeline}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{Tseng_proxy_approximation_pipeline.png}
+\caption[Tseng et al. proxy-optimization pipeline]{Sampling, proxy fitting, and task-specific optimization stages for ISP tuning. Source: \citep{ethan_tseng_hyperparameter_2019}.}
+\label{fig:tseng-proxy-pipeline}
+\end{figure}
+
+\section{ISP Hyperparameter Optimization}
+
+ISP hyperparameter optimization searches for processing parameters
+that improve a specified objective. Early methods primarily target
+perceptual image quality. Nishimura et al.
+\citep{nishimura_automatic_2019-1} formulate ISP tuning as a nonlinear
+optimization problem and use Subplex and Nelder--Mead Simplex methods
+to match images from a higher-quality reference pipeline. Hevia et al.
+\citep{hevia_optimization_2020} use differential evolution to tune an
+ISP based on test-chart measurements, combining subjective quality,
+oversharpening, and visual-noise terms into a fitness function. These
+methods demonstrate that ISP parameters can be optimized
+automatically, but their objectives are designed around image quality
+for human viewing.
+
+Optimizing for human preference does not necessarily improve computer
+vision. Yahiaoui et al. \citep{yahiaoui_optimization_2019} evaluate
+image-processing operations such as histogram equalization, contrast
+limited adaptive histogram equalization, and sharpening, and report
+that these visually motivated enhancements can degrade local feature
+matching. Their analysis includes classical feature extractors and
+computer-vision systems, illustrating that image quality and
+algorithmic performance need not be positively correlated.
+Figure~\ref{fig:yahiaoui-sharpening} summarizes the reported effect of
+sharpening on feature matching.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{yahiaoui_effect_of_sharpenning_over_feature_extraction.png}
+\caption[Feature matching under sharpening]{Feature-matching scores for SIFT, SURF, ORB, and AKAZE under different sharpening settings. Source: \citep{yahiaoui_optimization_2019}.}
+\label{fig:yahiaoui-sharpening}
+\end{figure}
+
+This mismatch motivated task-driven ISP optimization, in which
+parameters are tuned using a downstream vision objective. Mosleh et al.
+\citep{mosleh_hardware---loop_2020} apply covariance matrix adaptation
+evolution strategy (CMA-ES) in a hardware-in-the-loop setup, optimizing
+an ISP against object-detection and segmentation metrics. Robidoux et
+al. \citep{robidoux_end--end_2021} extend this direction to high-dynamic
+range imaging and jointly optimize ISP parameters and an object
+detection model. Tseng et al.
+\citep{ethan_tseng_hyperparameter_2019} demonstrate that a learned ISP
+proxy enables gradient-based optimization for perceptual objectives
+and object detection. Across these studies, task-optimized ISP
+configurations can differ from visually optimized configurations, and
+improved task performance may come at the cost of perceptual
+preference.
+
+Proxy-based optimization is especially useful when the target ISP is
+non-differentiable or available only as a black box. The proxy is
+trained to reproduce the target ISP's outputs for sampled parameter
+configurations; downstream gradients are then propagated through the
+proxy to optimize the ISP parameters. The resulting configuration is
+evaluated on the target ISP itself. Beyond static ISP parameters,
+Avidan et al. \citep{avidan_attention-aware_2022} introduce a
+hyperparameter-prediction network that predicts image-dependent
+parameters using attention, while Qin et al.
+\citep{qin_learning_2023} explore sequential prediction guided by ISP
+structure and similarity between parameter configurations. These
+methods extend proxy-based approaches toward adaptive parameter
+selection, while adding prediction or sequential-search components.
+
+More recent neural ISP work increasingly optimizes image processing
+jointly with downstream tasks, including object detection, semantic
+and instance segmentation, face recognition, stereo matching, and
+low-light vision \citep{guo_dark-isp_2025, chen_instance_2023,
+xie_simrod_2025, morawski_genisp_2022, gamrian_beyond_2025,
+wang2024adaptiveisp, chen_task-aware_2025, vanbeek_boosting_2021}.
+These methods typically learn a neural alternative to a conventional
+ISP. While they broaden task-aware image processing, they do not
+necessarily expose the same explicit and interpretable ISP parameters
+that can be directly tuned in an existing pipeline. This thesis
+therefore follows proxy-based optimization and investigates its
+application to deep local feature extraction and matching, which has
+received less attention than detection and segmentation.
+
+\section{Deep Local Feature Extraction}
+
+Local feature extraction and matching establish correspondences
+between images and support applications such as image registration,
+visual localization, and simultaneous localization and mapping (SLAM).
+Traditional approaches such as SIFT, SURF, and ORB use hand-designed
+detectors and descriptors. Deep local feature methods instead learn
+representations from data and can be integrated into differentiable
+pipelines, making it possible to optimize an ISP proxy against a
+feature-based objective.
+
+Xu et al. \citep{xu_local_2024} broadly categorize deep local feature
+methods as detector-based or detector-free. Detector-based methods
+identify salient image locations as keypoints and compute descriptors
+for matching them. Detector-free methods do not require explicit
+keypoint selection and instead establish correspondences using dense
+feature representations. This distinction is relevant to ISP
+optimization because the two families measure correspondence through
+different downstream objectives.
+The three method categories are shown in
+Fig.~\ref{fig:xu-feature-taxonomy}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{XU_feature_extraction_categorization.png}
+\caption[Categories of deep local feature methods]{3 categories of deep local feature extraction including detect-then-describe, joint detection and description, and describe-then-detect approaches. Source: \citep{xu_local_2024}.}
+\label{fig:xu-feature-taxonomy}
+\end{figure}
+
+Detector-based approaches include detect-then-describe,
+describe-then-detect, and joint detect-and-describe methods.
+Detect-then-describe systems first select keypoints and then compute
+descriptors; examples include learned descriptors such as L2Net
+\citep{tian_l2-net_2017} and learned local affine frames such as AffNet
+\citep{mishkin_repeatability_2018}. Describe-then-detect methods first
+compute dense descriptors and then use descriptor information to
+identify salient locations, as in D2D \citep{tian_d2d_2020}. Separately
+training detection and description can make the detector rely heavily
+on low-level image cues, which can be sensitive to illumination or
+viewpoint changes. Joint detect-and-describe methods share
+representations between the two tasks to improve their coordination.
+
+SuperPoint \citep{detone_superpoint_2018} is a representative
+joint detect-and-describe model. It uses a shared convolutional
+feature extractor with separate detection and descriptor heads, and
+trains the two tasks jointly. Its self-supervised Homographic
+Adaptation procedure generates pseudo-ground-truth keypoints by
+aggregating detections across homographic warps. This training
+approach makes SuperPoint suitable for settings without manually
+annotated keypoints. The model has been adopted in visual localization
+and SLAM systems \citep{sarlin2019coarse,
+syed2026superpointslam3augmentingorbslam3deep}, and is used in this
+study to represent sparse, keypoint-based correspondence.
+The shared encoder and separate detector and descriptor decoders are
+illustrated in Fig.~\ref{fig:superpoint-architecture}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{Detone_superpoint.png}
+\caption[SuperPoint architecture]{SuperPoint encoder with interest-point and descriptor decoders. Source: \citep{detone_superpoint_2018}.}
+\label{fig:superpoint-architecture}
+\end{figure}
+
+Detector-free methods instead estimate correspondences over dense
+image features. The Dense Geometric Correspondence Network (DGC-Net)
+\citep{melekhov2019dgcnet} predicts dense geometric correspondences
+through a multi-scale architecture and flow prediction, without
+requiring explicit keypoint selection. It therefore represents a
+dense-matching pipeline complementary to SuperPoint. Both sparse and
+dense correspondence methods are commonly evaluated on HPatches and
+address matching under viewpoint and illumination changes.
+The multi-scale correspondence architecture is shown in
+Fig.~\ref{fig:dgcnet-architecture}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{Melekhov_DGC-Net.png}
+\caption[DGC-Net architecture]{DGC-Net multi-scale architecture for dense correspondence and matchability prediction. Source: \citep{melekhov2019dgcnet}.}
+\label{fig:dgcnet-architecture}
+\end{figure}
+
+Despite the relevance of local correspondence to geometric vision,
+automatic ISP optimization has mainly been evaluated on higher-level
+tasks such as object detection and segmentation. This thesis extends
+task-driven proxy-based ISP optimization to both sparse and dense
+local feature pipelines, using SuperPoint and DGC-Net on a custom
+HPatches-like RAW dataset. It also examines challenges specific to
+self-supervised feature pipelines, including the effect of dynamically
+generated pseudo-ground truth on SuperPoint optimization.

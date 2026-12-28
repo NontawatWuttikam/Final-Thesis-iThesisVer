@@ -1,0 +1,140 @@
+\chapter{Introduction}
+
+\label{sec:introduction}
+
+\section{Background}
+Image Signal Processor hardware plays a key role in
+accelerating raw image enhancement during image acquisition and is
+widely deployed in smartphones, digital cameras, and single-board edge
+computers. An ISP consists of multiple image processing modules,
+ranging from basic operations such as dead pixel correction, black
+level correction, color filter array interpolation, gamma correction,
+white balance, and color correction matrices to more advanced
+components including edge enhancement and detail-preserving noise
+reduction.
+
+These modules operate across image domains such as Bayer, RGB, and YUV
+depending on pipeline design. Each module exposes hyperparameters that
+are traditionally tuned manually based on perceptual image quality.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{ISP_tuning_by_expert.png}
+\caption[Expert-in-the-loop ISP tuning]{Expert-in-the-loop tuning of ISP hyperparameters using perceptual image-quality metrics.}
+\label{fig:expert-isp-tuning}
+\end{figure}
+
+Although manual tuning can improve visual appearance, it presents
+significant challenges even for human-centered imaging. Cameras with
+small sensors and apertures suffer from noise, motion blur, and limited
+dynamic range, especially under low-light conditions, while larger
+systems also struggle in extreme lighting or high dynamic range scenes.
+To compensate, ISPs often apply strong perceptual processing that can
+deviate from the physical scene content, making ISP tuning subjective
+and task dependent.
+
+Beyond human viewing, ISP-processed images are widely used as inputs to
+downstream computer vision tasks such as object detection, semantic
+segmentation, local feature extraction, SLAM, and image registration.
+In this context, manual ISP tuning becomes problematic because
+perceptual enhancements do not necessarily benefit computer vision
+performance and may even degrade it.
+
+Prior studies show that common enhancement techniques such as edge
+sharpening or adaptive histogram equalization can reduce feature
+extraction and matching accuracy despite improving visual quality
+\citep{yahiaoui_optimization_2019}. Other works consistently demonstrate
+that ISP configurations optimized for human perception are suboptimal
+for tasks such as object detection and semantic segmentation
+\citep{ethan_tseng_hyperparameter_2019, mosleh_hardware---loop_2020,
+avidan_attention-aware_2022, robidoux_end--end_2021}, rendering manual
+tuning unintuitive and unreliable.
+
+Figure~\ref{fig:mosleh-isp-comparison} illustrates this task dependence
+by comparing object-detection outputs under default,
+perceptual-quality-optimized, and object-detection-optimized ISP
+configurations \citep{mosleh_hardware---loop_2020}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{Mosleh_ISP_configuration_comparison.jpg}
+\caption[Detection under three ISP configurations]{Object-detection results under default, perceptual-quality-optimized, and object-detection-optimized ISP configurations. Source: Mosleh et al.~\citep{mosleh_hardware---loop_2020}.}
+\label{fig:mosleh-isp-comparison}
+\end{figure}
+
+To address this mismatch, prior work has explored automatic ISP
+optimization using gradient-free search methods such as grid search,
+differential evolution \citep{hevia_optimization_2020}, and covariance
+matrix adaptation evolutionary strategy
+\citep{mosleh_hardware---loop_2020}. To enable gradient-based
+optimization, Tseng et al. \citep{ethan_tseng_hyperparameter_2019}
+proposed learning a convolutional neural network proxy to approximate a
+black-box ISP, allowing hyperparameters to be optimized on the proxy and
+transferred to the real ISP.
+
+This proxy-based approach separates optimization into two stages.
+First, a differentiable neural network is trained to approximate the
+input-output behavior of the target ISP. The ISP parameters can then be
+optimized through the proxy using gradients from the downstream task,
+after which the optimized parameters are transferred to the target ISP
+for evaluation. This enables gradient-based search even when the ISP
+itself is non-differentiable or treated as a black box, while retaining
+the parameterized processing pipeline used for deployment.
+
+In parallel, recent research has focused on replacing traditional ISP
+pipelines with learning-based neural ISPs tailored for downstream vision
+tasks, particularly object detection and segmentation
+\citep{guo_dark-isp_2025, chen_instance_2023, xie_simrod_2025,
+morawski_genisp_2022, gamrian_beyond_2025, wang2024adaptiveisp,
+chen_task-aware_2025, vanbeek_boosting_2021}. These approaches seek to
+replace conventional hardware ISP pipelines with learned image
+processing systems optimized jointly with downstream models.
+
+Despite their methodological differences, both ISP optimization and
+neural ISP approaches have been evaluated primarily on high-level vision
+tasks such as object detection and semantic segmentation. Consequently,
+the impact of ISP optimization on deep local feature extraction and
+matching remains largely unexplored.
+
+\section{Problem Statement}
+Local feature extraction and matching are fundamental components of geometric vision systems, including image registration, visual localization, and visual SLAM. These tasks rely on repeatable keypoints or dense pixel correspondences, making their performance sensitive to image characteristics introduced by image signal processing (ISP).
+
+Although ISP optimization has been explored for various computer vision tasks, its application to deep local feature extraction and matching remains relatively unexplored. In particular, it is unclear how ISP parameters can be optimized to improve the performance of modern feature pipelines, especially given their reliance on self-supervised training, synthetic datasets such as homography-based and structure-from-motion data, and extensive photometric and geometric augmentation. These characteristics make the relationship between ISP settings and downstream feature performance difficult to establish.
+
+This thesis investigates the application of gradient-based ISP optimization to deep local feature extraction and matching. Following the taxonomy of Xu et al. (2024), the investigation considers both sparse and dense feature pipelines, represented by SuperPoint (DeTone et al., 2018) and the Dense Geometric Correspondence Network (DGC-Net) (Melekhov et al., 2019), respectively. The aim is to explore how ISP optimization can be adapted to these feature pipelines and how the resulting ISP configurations affect their downstream geometric correspondence performance.
+
+\section{Objectives}
+The main contributions of this thesis are:
+
+\begin{itemize}
+\item This thesis extends differentiable proxy-based ISP optimization to deep
+local feature extraction and matching, covering both sparse
+keypoint-based and dense correspondence pipelines using SuperPoint and
+DGC-Net.
+
+\item This thesis evaluates task-driven ISP optimization on a custom HPatches-like
+RAW dataset under both well-lit and low-light conditions, and show that
+ISP optimization can improve downstream geometric vision performance
+beyond conventional ISP configurations.
+
+\item This thesis provides an empirical comparison between differentiable
+proxy-based optimization and gradient-free CMA-ES optimization under a
+fixed optimization time, showing that the proxy approach provides more
+stable optimization and clearer performance gains for DGC-Net.
+
+\item This thesis identifies and investigates a degeneration problem in SuperPoint
+optimization caused by dynamically generating pseudo ground truth
+through Homographic Adaptation. The experiments show that fixing the
+pseudo ground truth prevents this degeneration, while also revealing
+limitations in further improving SuperPoint performance.
+\end{itemize}
+
+This thesis focuses on planar feature correspondence and evaluates only
+two representative feature extraction and matching models, SuperPoint
+and DGC-Net. Therefore, the conclusions may not directly generalize to
+non-planar scenarios or other feature architectures. Furthermore, this
+thesis optimizes the adjustable image-processing parameters of a
+traditional ISP using a gradient-based proxy approximation, rather than
+replacing the traditional ISP with a neural ISP, which does not
+necessarily expose explicit, interpretable parameters for direct
+optimization.

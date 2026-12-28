@@ -1,0 +1,129 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ithesis-profile}[2026/10/06 v2.1 Chulalongkorn University thesis profile (English)]
+
+\ithesisprofile{
+  top                    = 3.81cm,
+  bottom                 = 2.54cm,
+  left                   = 3.81cm,
+  right                  = 2.54cm,
+  chaptertop             = 0pt,
+  frontnumbering         = Roman,
+  pagenumberpos          = topright,
+  chapterfirstpagenumber = hide,
+  frontlistpagenumber    = show,
+  frontpagenumber        = show,
+  referencespagenumber   = hide,
+  dividerpagenumber      = show,
+  appendixfirstpagenumber = show,
+  mainnumbering          = restart,
+  numberwithinchapter    = true,
+  linespacing            = onehalf,
+  captiontable           = above,
+  captionfigure          = below,
+  tocdepth               = 2,
+  bibstyle               = ieee,
+}
+
+\geometry{headheight=22pt, headsep=51.7pt}
+
+\renewcommand{\frontmatterstart}{\pagenumbering{Roman}\setcounter{page}{3}}
+
+\itdeflabel{references}{เอกสารอ้างอิง}{REFERENCES}
+\itdeflabel{biography}{ประวัติผู้เขียน}{AUTHOR BIOGRAPHY}
+\itdeflabel{acknowledge}{กิตติกรรมประกาศ}{ACKNOWLEDGEMENTS}
+\itdeflabel{contents}{สารบัญ}{TABLE OF CONTENTS}
+\itdeflabel{listoftab}{สารบัญตาราง}{LIST OF TABLES}
+\itdeflabel{listoffig}{สารบัญรูปภาพ}{LIST OF FIGURES}
+\itdeflabel{abstract}{บทคัดย่อ}{ABSTRACT}
+\itdeflabel{table}{ตารางที่}{Table}
+\itdeflabel{figure}{ภาพที่}{Figure}
+\itdeflabel{chapter}{บทที่}{CHAPTER}
+\itdeflabel{appendix}{ภาคผนวก}{APPENDIX}
+\itdeflabel{page}{หน้า}{Page}
+
+\titleformat{\chapter}[display]
+  {\centering\bfseries\fontsize{16pt}{22pt}\selectfont}
+  {\itlabel@chapterword\ \thechapter}{0.6em}
+  {\fontsize{16pt}{22pt}\selectfont}
+\titlespacing*{\chapter}{0pt}{\ithesis@chaptop}{1.5em}
+\titleformat{\section}{\bfseries\fontsize{16pt}{22pt}\selectfont}{\thesection}{1em}{}
+\titlespacing*{\section}{0pt}{1.2em}{0.6em}
+\titleformat{\subsection}{\bfseries\fontsize{16pt}{22pt}\selectfont}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\bfseries\fontsize{16pt}{22pt}\selectfont}{\thesubsubsection}{1em}{}
+
+\titleformat{name=\chapter,numberless}[block]
+  {\centering\bfseries\fontsize{18pt}{24pt}\selectfont}{}{0pt}{}
+\newskip\itfronttopskip \itfronttopskip=-26pt
+\titlespacing{name=\chapter,numberless}{0pt}{\itfronttopskip}{26.1pt}
+
+\renewcommand{\itappendixhook}{%
+  \titleformat{\chapter}[block]
+    {\raggedright\bfseries\fontsize{16pt}{22pt}\selectfont}
+    {\itlabel@chapterword\ \thechapter}{0.5em}{}%
+  \titlespacing*{\chapter}{0pt}{\itfronttopskip}{1.5em}}
+
+\AtBeginDocument{%
+  \renewcommand{\thetable}{\thechapter-\arabic{table}}%
+  \renewcommand{\thefigure}{\thechapter-\arabic{figure}}}
+\captionsetup{font={small,it}, labelsep=space, justification=centering}
+
+\renewcommand{\cfttoctitlefont}{\hfill\bfseries\fontsize{18pt}{24pt}\selectfont}
+\renewcommand{\cftlottitlefont}{\hfill\bfseries\fontsize{18pt}{24pt}\selectfont}
+\renewcommand{\cftloftitlefont}{\hfill\bfseries\fontsize{18pt}{24pt}\selectfont}
+\newcommand{\itlistpagehead}{\hfill\null\par\nopagebreak
+  \vspace{23.2pt}\nopagebreak
+  \noindent\hfill{\normalfont\bfseries\itlabel{page}}\par\nopagebreak}
+\renewcommand{\cftaftertoctitle}{\itlistpagehead}
+\renewcommand{\cftafterlottitle}{\itlistpagehead}
+\renewcommand{\cftafterloftitle}{\itlistpagehead}
+\setlength{\cftbeforetoctitleskip}{-18.9pt}
+\setlength{\cftbeforelottitleskip}{\cftbeforetoctitleskip}
+\setlength{\cftbeforeloftitleskip}{\cftbeforetoctitleskip}
+\setlength{\cftaftertoctitleskip}{5.3pt}
+\setlength{\cftafterlottitleskip}{5.3pt}
+\setlength{\cftafterloftitleskip}{5.3pt}
+\renewcommand{\itlistsetup}{\setstretch{1}\fontsize{16pt}{22.7pt}\selectfont}
+\renewcommand{\cftdotsep}{0}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftchapfont}{\normalfont}
+\renewcommand{\cftchappagefont}{\normalfont}
+\setlength{\cftbeforechapskip}{0pt}
+\setlength{\cftchapindent}{0pt}
+\setlength{\cftchapnumwidth}{36pt}
+\setlength{\cftbeforesecskip}{0pt}
+\setlength{\cftsecindent}{36pt}
+\setlength{\cftsecnumwidth}{22.5pt}
+\setlength{\cftbeforesubsecskip}{0pt}
+\setlength{\cftsubsecindent}{56.7pt}
+\setlength{\cftsubsecnumwidth}{30pt}
+\setlength{\cftbeforetabskip}{0pt}
+\setlength{\cftbeforefigskip}{0pt}
+\renewcommand{\cftchapfillnum}[1]{{\cftchapleader}\nobreak{\cftchappagefont #1}\cftchapafterpnum\par}
+\renewcommand{\cftsecfillnum}[1]{{\cftsecleader}\nobreak{\cftsecpagefont #1}\cftsecafterpnum\par}
+\renewcommand{\cftsubsecfillnum}[1]{{\cftsubsecleader}\nobreak{\cftsubsecpagefont #1}\cftsubsecafterpnum\par}
+\renewcommand{\cfttabfillnum}[1]{{\cfttableader}\nobreak{\cfttabpagefont #1}\cfttabafterpnum\par}
+\renewcommand{\cftfigfillnum}[1]{{\cftfigleader}\nobreak{\cftfigpagefont #1}\cftfigafterpnum\par}
+\renewcommand{\itsettocappendix}{%
+  \setlength{\cftchapindent}{36pt}%
+  \renewcommand{\cftchappresnum}{\itlabel{appendix}\ }%
+  \settowidth{\cftchapnumwidth}{\itlabel{appendix}\ M\enspace}%
+  \setlength{\cftsecindent}{56.7pt}}
+\renewcommand{\itsettocmain}{%
+  \setlength{\cftchapindent}{0pt}%
+  \renewcommand{\cftchappresnum}{}%
+  \setlength{\cftchapnumwidth}{36pt}%
+  \setlength{\cftsecindent}{36pt}}
+
+\newcommand{\itcoverrows}[3]{%
+  \setstretch{1}\fontsize{16pt}{22.7pt}\selectfont\parindent\z@
+  \vbox to 283.5pt{\vskip\dimexpr14.1pt-\baselineskip\relax\prevdepth\z@\centering #1\par\vfil}%
+  \nointerlineskip
+  \vbox to 99.25pt{\vskip\dimexpr15.1pt-\baselineskip\relax\prevdepth\z@\centering #2\par\vfil}%
+  \nointerlineskip
+  \vbox to 255.15pt{\vfil\centering #3\par\vskip\dimexpr6.5pt-\prevdepth\relax}}
+
+\renewcommand{\itdividerabove}{\vspace*{285.9pt}}
+
+\setlength{\itsiggap}{0pt}
+
+\endinput

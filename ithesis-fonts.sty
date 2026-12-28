@@ -1,0 +1,58 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ithesis-fonts}[2026/08/13 v1.0 iThesis multi-script font setup]
+
+\RequirePackage{iftex}
+\RequireXeTeX
+\RequirePackage{fontspec}
+\RequirePackage{etoolbox}
+
+\newif\ifithesis@ucharclasses@loaded \ithesis@ucharclasses@loadedfalse
+\newcommand{\ithesis@loaducharclasses}{%
+  \ifithesis@ucharclasses@loaded\else
+    \RequirePackage{ucharclasses}%
+    \ithesis@ucharclasses@loadedtrue
+  \fi}
+
+\newcommand{\ithesis@font@main}{}
+\newcommand{\ithesis@font@latin}{}
+\newcommand{\ithesis@font@cjk}{}
+\newcommand{\ithesis@font@mono}{}
+
+\newcommand{\ithesismainfont}[2][]{%
+  \renewcommand{\ithesis@font@main}{#2}%
+  \setmainfont[#1]{#2}%
+  \newfontfamily{\ithesisthai}[#1]{#2}}
+
+\newcommand{\ithesislatinfont}[2][]{%
+  \renewcommand{\ithesis@font@latin}{#2}%
+  \newfontfamily{\ithesislatin}[#1]{#2}%
+  \begingroup
+    \ithesislatin\fontsize{10pt}{12pt}\selectfont
+    \xdef\ithesis@latinscale{\fpeval{\strip@pt\fontdimen6\font/10}}%
+  \endgroup
+  \setfontfamily{\ithesislatin}[#1,Scale=\ithesis@latinscale]{#2}%
+  \ithesis@loaducharclasses
+  \setTransitionsForLatin{\ithesislatin}{\ithesis@backtomain}}
+
+\newcommand{\ithesis@backtomain}{\ifdefined\ithesisthai\ithesisthai\else\normalfont\fi}
+
+\newcommand{\ithesiscjkfont}[2][]{%
+  \renewcommand{\ithesis@font@cjk}{#2}%
+  \newfontfamily{\ithesiscjk}[#1]{#2}%
+  \ithesis@loaducharclasses
+  \setTransitionsFor{CJKUnifiedIdeographs}{\ithesiscjk}{\normalfont}%
+  \setTransitionsFor{CJKSymbolsAndPunctuation}{\ithesiscjk}{\normalfont}%
+  \setTransitionsFor{Hiragana}{\ithesiscjk}{\normalfont}%
+  \setTransitionsFor{Katakana}{\ithesiscjk}{\normalfont}%
+  \setTransitionsFor{HangulSyllables}{\ithesiscjk}{\normalfont}}
+
+\newcommand{\ithesismonofont}[2][]{%
+  \renewcommand{\ithesis@font@mono}{#2}%
+  \setmonofont[#1]{#2}}
+
+\newcommand{\ithesisbasefontsize}[2]{%
+  \renewcommand{\normalsize}{\@setfontsize\normalsize{#1}{#2}}%
+  \let\@normalsize\normalsize
+  \AtBeginDocument{\normalsize}}
+
+\endinput

@@ -1,0 +1,38 @@
+% !TEX program = xelatex
+% !TEX encoding = UTF-8 Unicode
+\documentclass[locale=en,profile=cu,bib=biblatex]{ithesis-thesis}
+
+\input{ithesis/fonts.tex}
+\graphicspath{{figures/}}
+\InputIfFileExists{ithesis/bib.tex}{}{}
+\InputIfFileExists{preamble.tex}{}{}
+
+\begin{document}
+
+\input{ithesis/metadata.tex}
+\input{frontmatter/cover.tex}
+\frontmatterstart
+\input{frontmatter/approval.tex}
+\input{frontmatter/abstract-th.tex}
+\input{frontmatter/abstract-en.tex}
+\input{frontmatter/acknowledgements-en.tex}
+\input{frontmatter/lists.tex}
+\InputIfFileExists{frontmatter/abbreviations.tex}{}{}
+
+\mainmatterstart
+\include{chapters/ch1}
+\include{chapters/ch2}
+\include{chapters/ch3}
+\include{chapters/ch4}
+\include{chapters/ch5}
+
+\makereferences
+
+\appendixstart
+\chapter{Supplementary Material}
+\input{appendices/supplementary}
+\input{appendices/publications}
+
+\input{frontmatter/biography.tex}
+
+\end{document}

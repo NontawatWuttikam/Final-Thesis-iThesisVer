@@ -1,0 +1,382 @@
+\chapter{Methodology}
+
+\label{sec:methodology}
+
+This chapter presents the framework for task-driven ISP parameter
+optimization. It first defines the RAW image, ISP, and encoded
+parameter representations, then describes the differentiable proxy
+and its training procedure. It next formulates the SuperPoint and
+DGC-Net objectives and details the corresponding optimization
+procedures. In both downstream pipelines, the proxy and feature model
+are fixed during Stage~2; gradients are used to update only the
+encoded ISP parameters.
+
+\section{Images, ISP, and Parameter Definitions}
+\label{subsec:meth-image-isp-parameters}
+
+Let \(I\) denote a RAW Bayer image captured by the camera. The images
+used in this thesis follow a GRBG Bayer mosaic pattern and have 10-bit
+pixel values:
+\begin{equation}
+    I \in \mathbb{Z}_{\geq 0}^{H \times W},
+    \qquad
+    I_{ij} \in [0,1023],
+    \label{eq:meth-bayer}
+\end{equation}
+where \(H\) and \(W\) are the image height and width. Each sensor
+location measures one color component according to the Bayer mosaic.
+RAW and processed images are normalized to \([0,1]\) before they are
+provided to the proxy or downstream model.
+
+Let \(F\) denote an ISP parameterized by configuration \(\phi\). Given
+RAW image \(I\), the ISP produces processed RGB image \(I'\):
+\begin{equation}
+    I' = F(I,\phi),
+    \qquad
+    I' \in \mathbb{R}^{H \times W \times 3}.
+    \label{eq:meth-isp}
+\end{equation}
+In this thesis, the target ISP is Fast-OpenISP
+\citep{noauthor_qiujueqinfast-openisp_nodate}. This thesis optimizes 23 selected
+parameters while keeping all other ISP settings fixed.
+The ISP configuration is represented as
+\begin{equation}
+    \phi = (p_1,p_2,\ldots,p_n),
+    \label{eq:meth-phi}
+\end{equation}
+where \(p_i\) is an adjustable ISP parameter and \(n\) is the number
+of selected parameters.
+
+Real-valued and integer-valued parameters are mapped to \([0,1]\)
+using min--max normalization:
+\begin{equation}
+    \tilde{p}_i
+    =
+    \frac{p_i-\min_i}{\max_i-\min_i},
+    \qquad i \in \{1,\ldots,n\},
+    \label{eq:meth-minmax}
+\end{equation}
+where \(\min_i\) and \(\max_i\) are the valid bounds for \(p_i\).
+Categorical parameters are represented using one-hot encoding. The
+resulting encoded parameter vector is
+\begin{equation}
+    \tilde{\phi}
+    =
+    (\tilde{p}_1,\tilde{p}_2,\ldots,\tilde{p}_k),
+    \qquad k \geq n,
+    \label{eq:meth-encoded-phi}
+\end{equation}
+where \(k\) may exceed \(n\) because categorical parameters expand
+into multiple encoded values.
+
+\section{Differentiable ISP Proxy}
+\label{subsec:meth-proxy}
+
+Since the target ISP is not directly differentiated during
+optimization, this thesis trains a differentiable convolutional neural network
+proxy \(\hat{F}_{\theta}\) to approximate it:
+\begin{equation}
+    I'_p = \hat{F}_{\theta}(I,\tilde{\phi}),
+    \label{eq:meth-proxy}
+\end{equation}
+where \(I'_p\) is the proxy-generated RGB image and \(\theta\) denotes
+the proxy network parameters.
+
+\subsection{Proxy Architecture}
+
+The proxy uses a U-Net architecture
+\citep{ronneberger2015u} with encoder and decoder feature dimensions
+\(\{32,64,128,256,512\}\). The inputs are a RAW image and its encoded
+ISP parameter vector. At each encoder stage, the encoded parameter
+vector is spatially expanded to the feature-map resolution and
+concatenated with the image features along the channel dimension. The
+decoder reconstructs the feature hierarchy and produces the processed
+RGB output. This conditions the proxy on both image content and the
+ISP configuration.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{proxy_arch.png}
+\caption[U-Net proxy architecture]{U-Net proxy architecture with spatially expanded ISP
+parameter features concatenated with image features at the encoder
+stages.}
+\label{fig:meth-proxy-arch}
+\end{figure}
+
+\subsection{Proxy Approximation}
+\label{subsubsec:meth-proxy-approximation}
+
+Proxy approximation is Stage~1 of the framework. This thesis samples \(N\) ISP
+configurations using Latin--Hypercube Sampling in the encoded
+parameter space:
+\begin{equation}
+    \tilde{\Phi}
+    =
+    \{\tilde{\phi}_1,\tilde{\phi}_2,\ldots,\tilde{\phi}_N\}.
+    \label{eq:meth-parameter-samples}
+\end{equation}
+Each \(\tilde{\phi}_i\) is decoded to the corresponding ISP
+configuration \(\phi_i\). This thesis then samples \(N\) RAW images with
+replacement and pair each image with a sampled configuration. The
+target ISP processes each pair to construct the proxy training set:
+\begin{equation}
+    \mathcal{D}
+    =
+    \{(I_i,\phi_i,I'_i)\mid i=1,\ldots,N\},
+    \qquad
+    I'_i=F(I_i,\phi_i).
+    \label{eq:meth-proxy-dataset}
+\end{equation}
+The proxy parameters \(\theta\) are optimized using stochastic
+gradient descent to minimize reconstruction error between the target
+ISP output \(I'\) and proxy output \(I'_p\). Following the published
+method, this thesis uses the MS-SSIM reconstruction objective
+\citep{schwartz_deepisp_2019-1}:
+\begin{equation}
+    \mathcal{L}_{\mathrm{stage1}}
+    =
+    1-\operatorname{MS\text{-}SSIM}(I',I'_p).
+    \label{eq:meth-stage1-loss}
+\end{equation}
+After Stage~1, \(\theta\) is frozen and the proxy is used as a
+differentiable approximation to the target ISP.
+
+\section{Proxy Optimization for SuperPoint}
+\label{subsec:meth-superpoint}
+
+SuperPoint \citep{detone_superpoint_2018} is used to represent sparse,
+keypoint-based correspondence. It takes a grayscale image and produces
+a keypoint score map and a dense descriptor map. For an input image of
+size \(H_c \times W_c\), the score-map logits
+\(X \in \mathbb{R}^{H_s \times W_s \times 65}\), where
+\(H_s=H_c/8\) and \(W_s=W_c/8\), encode the probability of a keypoint
+in each \(8\times 8\) cell and an additional dustbin class for no
+keypoint. The descriptor map
+\(\mathcal{D} \in \mathbb{R}^{H_s \times W_s \times D}\) contains
+learned descriptors, with \(D=256\) in the model used here; it is
+upsampled to provide pixel-level descriptors.
+
+\subsection{SuperPoint Loss Formulation}
+
+Following the earlier formulation of the paper, the SuperPoint
+objective combines keypoint detection supervision and descriptor
+learning. Pseudo-ground-truth keypoints are generated using
+Homographic Adaptation. For score-map logits \(X\) and labels \(Y\),
+the mean keypoint classification loss is
+\begin{equation}
+    \mathcal{L}_{p}(X,Y)
+    =
+    \frac{1}{H_sW_s}
+    \sum_{u=1}^{H_s}\sum_{v=1}^{W_s}
+    \ell_p(x_{uv};y_{uv}),
+    \label{eq:meth-sp-keypoint-loss}
+\end{equation}
+where \(x_{uv}\) is the vector of 65 logits at cell \((u,v)\), and
+\(y_{uv}\in\{1,\ldots,65\}\) is its ground-truth class. The
+pixel-wise cross-entropy term is
+\begin{equation}
+    \ell_p(x_{uv};y_{uv})
+    =
+    -\log
+    \left(
+    \frac{\exp(x_{uv,y_{uv}})}
+    {\sum_{c=1}^{65}\exp(x_{uv,c})}
+    \right).
+    \label{eq:meth-sp-cross-entropy}
+\end{equation}
+
+For descriptor learning, let \(\mathcal{D}\) and \(\mathcal{D}'\)
+denote descriptor maps of an image and its homographically warped
+view. For descriptor locations \(p\) and \(q\), let
+\(s_{pq}\in\{0,1\}\) indicate whether they correspond under the
+homography. The descriptor loss averages a hinge loss over pairs of
+locations:
+\begin{equation}
+    \mathcal{L}_{d}(\mathcal{D},\mathcal{D}',S)
+    =
+    \frac{1}{|\Omega|^2}
+    \sum_{p\in\Omega}\sum_{q\in\Omega}
+    \ell_d(\mathbf{d}_p,\mathbf{d}'_q;s_{pq}),
+    \label{eq:meth-sp-descriptor-loss}
+\end{equation}
+where \(\Omega\) is the set of descriptor locations and
+\begin{equation}
+    \begin{aligned}
+    \ell_d(\mathbf{d},\mathbf{d}';s)
+    &=
+    \lambda_d s
+    \max\!\left(0,m_p-\mathbf{d}^{\mathsf T}\mathbf{d}'\right)\\
+    &\quad+
+    (1-s)
+    \max\!\left(0,\mathbf{d}^{\mathsf T}\mathbf{d}'-m_n\right).
+    \end{aligned}
+    \label{eq:meth-sp-hinge}
+\end{equation}
+Here \(m_p\) and \(m_n\) are the positive and negative margins, and
+\(\lambda_d\) weights the positive-pair term. A location pair is
+considered corresponding when the Euclidean distance between the
+homography-transformed coordinate \(\mathcal{H}\mathbf{p}\) and
+\(\mathbf{q}\) is below threshold \(\tau\); otherwise it is treated as
+a non-corresponding pair.
+
+For original and warped score maps \((X,X')\), labels \((Y,Y')\), and
+descriptor maps \((\mathcal{D},\mathcal{D}')\), the combined
+SuperPoint objective is
+\begin{equation}
+    \mathcal{L}_{\mathrm{sp}}
+    =
+    \mathcal{L}_{p}(X,Y)
+    +\mathcal{L}_{p}(X',Y')
+    +\lambda\mathcal{L}_{d}(\mathcal{D},\mathcal{D}',S),
+    \label{eq:meth-sp-loss}
+\end{equation}
+where \(\lambda\) balances the descriptor term with the two keypoint
+classification terms. ISP parameter optimization is then
+\begin{equation}
+    \min_{\tilde{\phi}_{\mathrm{opt}}}
+    \mathcal{L}_{\mathrm{sp}},
+    \qquad
+    \tilde{\phi}_{\mathrm{opt}}
+    \leftarrow \tilde{\phi}_{\mathrm{init}}.
+    \label{eq:meth-sp-objective}
+\end{equation}
+The proxy and SuperPoint weights remain frozen, so gradients from
+\(\mathcal{L}_{\mathrm{sp}}\) update only
+\(\tilde{\phi}_{\mathrm{opt}}\).
+
+\subsection{SuperPoint Optimization Procedure}
+
+The optimized ISP parameters are used to process the image that enters
+SuperPoint. For supervision, the initial ISP configuration is retained
+when generating pseudo-ground-truth keypoints through Homographic
+Adaptation. A random homography is applied consistently to the
+optimized image and the generated supervision. Gradient accumulation
+over \(K\) iterations reduces memory use.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{proxysuperpoint.png}
+\caption[SuperPoint ISP optimization workflow]{Stage~2 ISP parameter optimization through the frozen proxy
+and SuperPoint pipeline.}
+\label{fig:meth-superpoint}
+\end{figure}
+
+\begin{algorithm}[t]
+\caption{Stage 2 ISP Parameter Optimization for SuperPoint}
+\label{alg:meth-superpoint}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Frozen proxy \(\hat{F}_{\theta}\), frozen SuperPoint model, RAW image set \(\mathcal{I}\), initial parameters \(\tilde{\phi}_{\mathrm{init}}\), accumulation interval \(K\)
+\STATE \(\tilde{\phi}_{\mathrm{opt}} \leftarrow \tilde{\phi}_{\mathrm{init}}\); \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
+\FOR{\(i=1,2,\ldots\)}
+    \STATE Sample and crop RAW image \(I_i\in\mathcal{I}\)
+    \STATE Process \(I_i\) with \(\hat{F}_{\theta}(\cdot,\tilde{\phi}_{\mathrm{init}})\) without gradients; downsample and convert to grayscale
+    \STATE Generate fixed pseudo-ground-truth keypoints \(Y_i\) using Homographic Adaptation
+    \STATE Sample homography \(\mathcal{H}_i\); warp \(Y_i\) to obtain \(Y'_i\) and the correspondence map \(S_i\)
+    \STATE Process \(I_i\) with \(\hat{F}_{\theta}(\cdot,\tilde{\phi}_{\mathrm{opt}})\); downsample, convert to grayscale, and apply \(\mathcal{H}_i\) to form the image pair
+    \STATE Run SuperPoint on the image pair and compute \(\mathcal{L}_{\mathrm{sp}}\) using \(Y_i,Y'_i,S_i\)
+    \STATE \(\mathcal{L}_{\mathrm{accum}}\leftarrow\mathcal{L}_{\mathrm{accum}}+\mathcal{L}_{\mathrm{sp}}\)
+    \IF{\(i\bmod K=0\)}
+        \STATE Backpropagate \(\mathcal{L}_{\mathrm{accum}}\) with respect to \(\tilde{\phi}_{\mathrm{opt}}\)
+        \STATE Update \(\tilde{\phi}_{\mathrm{opt}}\) using SGD; reset \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
+    \ENDIF
+\ENDFOR
+\STATE Decode \(\tilde{\phi}_{\mathrm{opt}}\) and transfer the parameters to the target ISP
+\end{algorithmic}
+\end{algorithm}
+
+\section{Proxy Optimization for DGC-Net}
+\label{subsec:meth-dgcnet}
+
+DGC-Net \citep{melekhov2019dgcnet} represents dense, keypoint-free
+correspondence. Given an image pair, it estimates pixel-to-pixel
+correspondences through a multi-scale architecture. The original model
+uses a Siamese VGG16 backbone to encode both images, computes a
+correlation volume between their feature maps, and decodes flow maps
+over a feature pyramid. During optimization in this thesis, homographically warped
+image pairs provide the supervision and the model weights are frozen.
+
+\subsection{DGC-Net Loss Formulation}
+
+Let \(\omega_{\mathrm{est}}^{(l)}\) and
+\(\omega_{\mathrm{gt}}^{(l)}\) denote the estimated and ground-truth
+correspondence maps at pyramid level \(l\), respectively. Let
+\(M_{\mathrm{gt}}^{(l)}(x)\in\{0,1\}\) be the matchability mask at
+location \(x\), and let
+\(N_{\mathrm{val}}^{(l)}=\sum_x M_{\mathrm{gt}}^{(l)}(x)\) be the
+number of valid correspondences. The DGC-Net multi-scale objective
+from the earlier manuscript is
+\begin{equation}
+    \mathcal{L}_{\mathrm{dgc}}
+    =
+    \sum_{l=0}^{L-1}
+    \alpha^{(l)}
+    \frac{1}{N_{\mathrm{val}}^{(l)}}
+    \sum_x
+    M_{\mathrm{gt}}^{(l)}(x)
+    \left\|
+    \omega_{\mathrm{est}}^{(l)}(x)
+    -
+    \omega_{\mathrm{gt}}^{(l)}(x)
+    \right\|_1,
+    \label{eq:meth-dgc-loss}
+\end{equation}
+where \(\alpha^{(l)}\) weights the contribution of pyramid level
+\(l\). In the model used here, the five flow predictions have
+resolutions \(15\times15\), \(30\times30\), \(60\times60\),
+\(120\times120\), and \(240\times240\), with the finest-scale
+prediction used as the final output. Each flow map has two channels
+for the normalized horizontal and vertical displacement, with values
+in \([-1,1]\).
+
+The ISP parameters are optimized by minimizing the correspondence
+objective:
+\begin{equation}
+    \min_{\tilde{\phi}_{\mathrm{opt}}}
+    \mathcal{L}_{\mathrm{dgc}},
+    \qquad
+    \tilde{\phi}_{\mathrm{opt}}
+    \leftarrow \tilde{\phi}_{\mathrm{init}}.
+    \label{eq:meth-dgc-objective}
+\end{equation}
+
+\subsection{DGC-Net Optimization Procedure}
+
+For each sampled RAW image, the frozen proxy processes the image using
+the current encoded ISP parameters. The resulting image is resized to
+the DGC-Net input resolution, and a random homography is applied to
+produce a paired view. The same homography generates ground-truth flow
+maps and matchability masks at every pyramid level. The multi-scale
+loss is backpropagated through the fixed DGC-Net and proxy to update
+only the encoded ISP parameters. Gradient accumulation is used as in
+the SuperPoint optimization. To keep the evaluation setting
+consistent, only planar homographic transformations are used.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{proxydgc.png}
+\caption[DGC-Net ISP optimization workflow]{Stage~2 ISP parameter optimization through the frozen proxy
+and DGC-Net pipeline.}
+\label{fig:meth-dgcnet}
+\end{figure}
+
+\begin{algorithm}[t]
+\caption{Stage 2 ISP Parameter Optimization for DGC-Net}
+\label{alg:meth-dgcnet}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Frozen proxy \(\hat{F}_{\theta}\), frozen DGC-Net model, RAW image set \(\mathcal{I}\), initial parameters \(\tilde{\phi}_{\mathrm{init}}\), accumulation interval \(K\)
+\STATE \(\tilde{\phi}_{\mathrm{opt}}\leftarrow\tilde{\phi}_{\mathrm{init}}\); \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
+\FOR{\(i=1,2,\ldots\)}
+    \STATE Sample and crop RAW image \(I_i\in\mathcal{I}\)
+    \STATE Process \(I_i\) with \(\hat{F}_{\theta}(\cdot,\tilde{\phi}_{\mathrm{opt}})\) and resize to the DGC-Net input resolution
+    \STATE Sample homography \(\mathcal{H}_i\) and warp the processed image to form an image pair
+    \STATE Generate ground-truth maps \(\omega_{\mathrm{gt}}^{(l)}\) and masks \(M_{\mathrm{gt}}^{(l)}\) for each pyramid level
+    \STATE Run DGC-Net on the image pair and compute \(\mathcal{L}_{\mathrm{dgc}}\)
+    \STATE \(\mathcal{L}_{\mathrm{accum}}\leftarrow\mathcal{L}_{\mathrm{accum}}+\mathcal{L}_{\mathrm{dgc}}\)
+    \IF{\(i\bmod K=0\)}
+        \STATE Backpropagate \(\mathcal{L}_{\mathrm{accum}}\) with respect to \(\tilde{\phi}_{\mathrm{opt}}\)
+        \STATE Update \(\tilde{\phi}_{\mathrm{opt}}\) using SGD; reset \(\mathcal{L}_{\mathrm{accum}}\leftarrow 0\)
+    \ENDIF
+\ENDFOR
+\STATE Decode \(\tilde{\phi}_{\mathrm{opt}}\) and transfer the parameters to the target ISP
+\end{algorithmic}
+\end{algorithm}
