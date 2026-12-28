@@ -13,6 +13,7 @@
 *.synctex
 *.synctex(busy)
 *.synctex.gz
+*.toc
 *.xdv
 *.acn
 *.acr

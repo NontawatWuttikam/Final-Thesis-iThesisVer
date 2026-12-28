@@ -9,7 +9,7 @@
   "faculty": "Faculty of Engineering",
   "university": "Chulalongkorn University",
   "academicYear": "2026",
-  "advisor": "Assistant Professor PITCHAYA SITTHI-AMORN",
+  "advisor": "Assistant Professor Pitchaya Sitthi-Amorn",
   "coAdvisors": [],
   "committee": [
     {
@@ -22,19 +22,19 @@
     },
     {
       "role": "Thesis Advisor",
-      "name": "Assistant Professor PITCHAYA SITTHI-AMORN",
+      "name": "Assistant Professor Pitchaya Sitthi-Amorn",
       "roleTh": "อาจารย์ที่ปรึกษาวิทยานิพนธ์หลัก",
       "roleEn": "Thesis Advisor",
       "nameTh": "พิชญะ สิทธีอมร",
-      "nameEn": "Assistant Professor PITCHAYA SITTHI-AMORN"
+      "nameEn": "Assistant Professor Pitchaya Sitthi-Amorn"
     },
     {
       "role": "Chairman",
-      "name": "Associate Professor NATTEE NIPARNAN",
+      "name": "Associate Professor Nattee Niparnan",
       "roleTh": "ประธานกรรมการ",
       "roleEn": "Chairman",
       "nameTh": "นัทที นิภานันท์",
-      "nameEn": "Associate Professor NATTEE NIPARNAN"
+      "nameEn": "Associate Professor Nattee Niparnan"
     }
   ],
   "keywordsTh": [],
@@ -63,11 +63,11 @@
   "universityTh": "จุฬาลงกรณ์มหาวิทยาลัย",
   "universityEn": "Chulalongkorn University",
   "advisorTh": "พิชญะ สิทธีอมร",
-  "advisorEn": "Assistant Professor PITCHAYA SITTHI-AMORN",
-  "advisorAbbr": "Asst. Prof. PITCHAYA SITTHI-AMORN",
-  "dean": "Assistant Professor ATTAWITH SUDSANG",
+  "advisorEn": "Assistant Professor Pitchaya Sitthi-Amorn",
+  "advisorAbbr": "Asst. Prof. Pitchaya Sitthi-Amorn",
+  "dean": "Assistant Professor Attawith Sudsang",
   "deanTh": "อรรถวิทย์ สุดแสง",
-  "deanEn": "Assistant Professor ATTAWITH SUDSANG",
+  "deanEn": "Assistant Professor Attawith Sudsang",
   "academicYearEn": "2026",
   "academicYearTh": "2569",
   "thesisId": "71cdaa33-f1ed-46cc-922b-927b43cec070",
