@@ -5,7 +5,7 @@
 \SetupKeyvalOptions{family=itcls, prefix=itcls@}
 \DeclareStringOption[th]{locale}
 \DeclareStringOption[default]{profile}
-\DeclareStringOption[biblatex]{bib}
+\DeclareStringOption[static]{bib}
 \DeclareStringOption[12pt]{basesize}
 \ProcessKeyvalOptions*
 
@@ -20,6 +20,56 @@
 \RequirePackage{titlesec}
 \RequirePackage{tocloft}
 \RequirePackage{caption}
+
+\newcounter{algorithm}
+\renewcommand{\thealgorithm}{\arabic{algorithm}}
+\newcounter{ithesisalgline}
+\newenvironment{algorithm}[1][H]{%
+  \par\addvspace{0.8\baselineskip}%
+  \noindent\begin{minipage}{\linewidth}%
+  \hrule height 0.4pt\relax
+  \vspace{3pt}%
+  \renewcommand{\caption}[1]{%
+    \refstepcounter{algorithm}%
+    \noindent\textbf{Algorithm \thealgorithm: ##1}\par
+    \vspace{3pt}\hrule height 0.4pt\relax\vspace{2pt}}%
+}{%
+  \par\vspace{2pt}\hrule height 0.4pt\relax
+  \end{minipage}\par\addvspace{0.8\baselineskip}%
+}
+\newcommand{\ithesis@algline}{%
+  \stepcounter{ithesisalgline}%
+  \item[{\makebox[\labelwidth]{\hfill\arabic{ithesisalgline}:}}]}
+\newenvironment{ithesis@algblock}{%
+  \begin{list}{}{%
+    \setlength{\leftmargin}{1.5em}%
+    \setlength{\labelwidth}{2.5em}%
+    \setlength{\labelsep}{0.4em}%
+    \setlength{\itemsep}{0pt}%
+    \setlength{\parsep}{0pt}%
+    \setlength{\topsep}{0pt}%
+    \setlength{\partopsep}{0pt}%
+  }%
+}{\end{list}}
+\newenvironment{algorithmic}[1][1]{%
+  \setcounter{ithesisalgline}{0}%
+  \begin{list}{}{%
+    \setlength{\leftmargin}{3.2em}%
+    \setlength{\labelwidth}{2.5em}%
+    \setlength{\labelsep}{0.4em}%
+    \setlength{\itemsep}{0pt}%
+    \setlength{\parsep}{0pt}%
+    \setlength{\topsep}{0pt}%
+    \setlength{\partopsep}{0pt}%
+  }%
+  \def\STATE{\ithesis@algline}%
+  \def\FOR##1{\ithesis@algline\textbf{for} ##1 \textbf{do}\par
+    \begin{ithesis@algblock}}%
+  \def\ENDFOR{\end{ithesis@algblock}\ithesis@algline\textbf{end for}}%
+  \def\IF##1{\ithesis@algline\textbf{if} ##1 \textbf{then}\par
+    \begin{ithesis@algblock}}%
+  \def\ENDIF{\end{ithesis@algblock}\ithesis@algline\textbf{end if}}%
+}{\end{list}}
 
 \def\ithesis@p@top{3.81cm}
 \def\ithesis@p@bottom{2.54cm}
@@ -295,10 +345,12 @@
   \renewcommand{\appendixname}{\itlabel{appendix}}}
 
 \def\ithesis@bib@biblatex{biblatex}
+\def\ithesis@bib@static{static}
 \edef\ithesis@bibmode{\itcls@bib}
 \ifx\ithesis@bibmode\ithesis@bib@biblatex
   \RequirePackage[backend=biber, style=\ithesis@p@bibstyle,
                   sorting=nyt, maxbibnames=99]{biblatex}
+  \let\citep\parencite
   \newcommand{\makereferences}{%
     \clearpage
     \ithesis@seen{references}%
@@ -308,6 +360,55 @@
     \addcontentsline{toc}{chapter}{\itlabel{references}}%
     \printbibliography[heading=none]}
 \else
+  \ifx\ithesis@bibmode\ithesis@bib@static
+    \AtBeginDocument{\urlstyle{same}}
+    % Ignore BibLaTeX bookkeeping left in auxiliary files when switching to static mode.
+    \providecommand{\abx@aux@refcontext}[1]{}
+    \providecommand{\abx@aux@cite}[2]{}
+    \providecommand{\abx@aux@segm}[3]{}
+    \providecommand{\abx@aux@page}[2]{}
+    \newcommand{\ithesisstaticciteentry}[2]{%
+      \expandafter\gdef\csname ithesis@staticcite@#1\endcsname{#2}}
+    \newcommand{\ithesis@staticcite}[1]{%
+      \begingroup
+      \def\ithesis@citefirst{1}%
+      \edef\ithesis@citelist{\zap@space#1 \@empty}%
+      \@for\ithesis@citekey:=\ithesis@citelist\do{%
+        \ifnum\ithesis@citefirst=1
+          \def\ithesis@citefirst{0}%
+        \else
+          ;\space
+        \fi
+        \@ifundefined{ithesis@staticcite@\ithesis@citekey}{%
+          \ClassError{ithesis-thesis}{Unknown static citation key '\ithesis@citekey'}%
+            {Add this key to ithesis/static-citations.tex.}%
+        }{%
+          \csname ithesis@staticcite@\ithesis@citekey\endcsname
+        }%
+      }%
+      \endgroup}
+    \DeclareRobustCommand{\citep}[1]{(\ithesis@staticcite{#1})}
+    \let\cite\citep
+    \newenvironment{ithesisstaticbibliography}{%
+      \begin{list}{}{%
+        \setlength{\leftmargin}{1.5em}%
+        \setlength{\itemindent}{-1.5em}%
+        \setlength{\itemsep}{0.4em}%
+        \setlength{\parsep}{0pt}%
+        \setlength{\topsep}{0pt}}%
+    }{\end{list}}
+    \InputIfFileExists{ithesis/static-citations.tex}{}{%
+      \ClassError{ithesis-thesis}{Static citation data is missing}%
+        {Generate or restore ithesis/static-citations.tex.}}
+    \newcommand{\makereferences}{%
+      \clearpage
+      \ithesis@seen{references}%
+      \chapter*{\itlabel{references}}%
+      \ithesis@firstpagestyle{references}%
+      \phantomsection
+      \addcontentsline{toc}{chapter}{\itlabel{references}}%
+      \input{ithesis/static-references.tex}}
+  \else
   \newenvironment{ithesisreferences}{%
     \ithesis@seen{references}%
     \chapter*{\itlabel{references}}%
@@ -319,6 +420,7 @@
       \setlength{\itemsep}{0.4em}\setlength{\parsep}{0pt}}}{\end{list}}
   \newcommand{\refentry}[1]{\item #1}
   \newcommand{\makereferences}{}
+  \fi
 \fi
 
 \IfFileExists{ithesis-profile.sty}{%
